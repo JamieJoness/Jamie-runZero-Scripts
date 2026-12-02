@@ -6,7 +6,7 @@ CONFIG = {
     "name": "Tenable Nessus Manager",
     "type": "inbound",
     "description": "Imports the hosts running a Tenable Nessus Agent linked to an on-premises Nessus Manager, with their agent group membership, agent status, and agent version.",
-    "version": "1",
+    "version": "2",
     "maturity": "alpha",
     # The ImportAsset constructor accepts lastSeenTS from this release on; the
     # library baseline, 5.1.260818.0, rejects the keyword.
@@ -61,6 +61,16 @@ CONFIG = {
             "max": 5000,
             "description": "Value of the limit query parameter on the agent list. Tenable's own client requests 1000 and caps the equivalent cloud endpoint at 5000.",
         },
+        {
+            "key": "max_inactive_days",
+            "label": "Maximum agent inactivity (days)",
+            "type": "int",
+            "required": False,
+            "default": 0,
+            "min": 0,
+            "max": 3650,
+            "description": "This integration's own stale cut-off. Agents whose last check-in is older than this many days are skipped, and the rest are imported with the import time as their last seen time, so the organization's stale asset expiration does not filter them a second time. 0 imports every agent with its last check-in as the last seen time and leaves the organization's stale asset expiration to decide which are kept.",
+        },
     ],
     "includes": {
         "tls_": OPTIONS_TLS,
@@ -71,7 +81,7 @@ CONFIG = {
 load("runzero.types", "ImportAsset", "Software", "to_custom_attributes")
 load("net", "network_interface", "routable_ips", "clean_hostnames", "mac_key")
 load("http", "get_json", "url_parse")
-load("time", "parse_ts")
+load("time", "now", "parse_ts")
 load("coerce", "as_text", "as_dict", "as_list", "dicts", "as_int", "dedupe")
 load("kwargs", "require", "get_string", "get_int", "get_bool", "get_http_options")
 load("re", re_split="split")
@@ -89,6 +99,21 @@ MAX_INTERFACES = 32
 # The status Nessus Manager assigns to an agent it is tracking after an unlink.
 STATUS_UNLINKED = "unlinked"
 
+# The agent list is offset-paged, so the walk asks for a fixed order. name is
+# the most stable of the sort keys the API reference offers (name, status, ip,
+# platform, core_version, distro, last_connect, last_scanned); without one the
+# manager's default order may move rows between pages while agents check in,
+# and a row pushed across a page boundary is read twice or not at all.
+AGENTS_SORT = {"sort_by": "name", "sort_order": "asc"}
+
+# Ages of last_connect reported in the run summary. runZero drops an imported
+# record whose last seen time is older than the organization's stale asset
+# expiration (180 days by default, often set lower), and this integration sets
+# last seen from last_connect, so the summary shows how many of the reported
+# agents fall past each common threshold.
+IDLE_DAYS = [30, 90, 180, 365]
+SECONDS_PER_DAY = 86400
+
 # platform is the agent's platform family. distro names the package build the
 # agent was installed from (es8-x86-64, ubuntu1404-amd64, ...), which does not
 # identify the running distribution, so only the family becomes the OS and
@@ -105,6 +130,14 @@ LIST_SPLIT_RE = r"[\s,;]+"
 # manager rather than the host, so they are not kept as asset attributes.
 MANAGER_WIDE_FIELDS = ["safe_mode_agent_count", "total_agents"]
 
+# Agent fields the API publishes as unixtime. They are rendered as RFC 3339 UTC
+# in the asset attributes so they read as dates and sort as strings; the API
+# uses 0 for an event that has not happened. plugin_feed_id is a YYYYMMDDhhmm
+# feed identifier rather than a timestamp and is left alone.
+TIMESTAMP_FIELDS = ["last_connect", "last_scanned", "linked_on", "unlinked_on", "safe_mode_transition_time"]
+TIMESTAMP_LAYOUT = "2006-01-02T15:04:05Z"
+TIMESTAMP_NEVER = "never"
+
 
 def split_values(value):
     """Split a delimited string field into its trimmed, de-duplicated parts."""
@@ -115,6 +148,25 @@ def tag_value(prefix, value):
     """Build a prefix:value tag. runZero splits the tag string on whitespace,
     so a space inside a group name would otherwise break the tag apart."""
     return prefix + ":" + "-".join(value.split())
+
+
+def human_time(value):
+    """Render an API unixtime as an RFC 3339 UTC string.
+
+    The API's 0 means the event has not happened and becomes "never", so the
+    field stays present and searchable. A null stays absent, and a value that
+    is neither parses nor zero is kept as the API sent it so nothing is lost.
+    The value is not clamped to the run time: this is a record of what the
+    manager holds, not a last seen time the platform has to accept.
+    """
+    if value == None:
+        return None
+    stamp = parse_ts(value, clamp_to_now=False)
+    if stamp != None:
+        return stamp.in_location("UTC").format(TIMESTAMP_LAYOUT)
+    if as_text(value).strip() == "0":
+        return TIMESTAMP_NEVER
+    return value
 
 
 def auth_hint(err):
@@ -230,6 +282,16 @@ def build_asset(ctx, agent):
     attrs["mac_addrs"] = macs
     attrs["groups"] = group_names
     attrs["group_ids"] = group_ids
+    for field in TIMESTAMP_FIELDS:
+        if field in attrs:
+            attrs[field] = human_time(attrs[field])
+
+    # With the integration's own inactivity cut-off in force the console must
+    # not apply the organization's stale asset expiration on top of it, and the
+    # only last seen value that is guaranteed to pass that filter is the import
+    # time, which is what an unset lastSeenTS resolves to. The check-in time
+    # itself stays in nessus_manager_last_connect either way.
+    last_seen = None if ctx["max_inactive_days"] > 0 else parse_ts(agent.get("last_connect"))
 
     return ImportAsset(
         id="{}:{}:{}".format(VENDOR, ctx["namespace"], uuid),
@@ -237,7 +299,7 @@ def build_asset(ctx, agent):
         networkInterfaces=netifs,
         os=PLATFORM_OS.get(as_text(agent.get("platform")).upper(), ""),
         firstSeenTS=parse_ts(agent.get("linked_on")),
-        lastSeenTS=parse_ts(agent.get("last_connect")),
+        lastSeenTS=last_seen,
         tags=tags,
         software=software,
         customAttributes=to_custom_attributes(attrs, prefix=ATTR_PREFIX, separator="_", exclude=MANAGER_WIDE_FIELDS),
@@ -292,25 +354,49 @@ def fetch_and_report_agents(ctx):
 
     pagination.total ends the walk when the response carries it; otherwise a
     page shorter than the limit the server echoed (or the one requested) does,
-    which is how Tenable's own client terminates. The list is offset-paged
-    with no stable sort, so a row that shifts between pages is reported once.
+    which is how Tenable's own client terminates. The walk requests a fixed
+    sort order, and a row that still shifts between pages is reported once.
 
-    Returns (reported, counts, total, walk_err). The caller prints its summary
-    before failing on walk_err, so a truncated walk is not filed as a complete
-    estate.
+    Returns a dict with the reported count, the skip counts, every status seen
+    with its count, the number of reported agents whose last_connect is older
+    than each IDLE_DAYS threshold, the pagination total, the manager's own
+    total_agents counter, and the walk error. The caller prints its summary
+    before failing on the walk error, so a truncated walk is not filed as a
+    complete estate.
     """
-    reported = 0
-    counts = {"unlinked": 0, "unusable": 0, "duplicate": 0}
+    result = {
+        "reported": 0,
+        "counts": {"unlinked": 0, "inactive": 0, "unusable": 0, "duplicate": 0},
+        "statuses": {},
+        "idle": {days: 0 for days in IDLE_DAYS},
+        "total": None,
+        "manager_total": None,
+        "walk_err": None,
+    }
     seen = {}
     offset = 0
-    total = None
-    walk_err = None
+    now_unix = now().unix
+    # 0 disables the integration's own cut-off; an agent with no last_connect
+    # at all (one that linked but has not yet connected) cannot be aged and
+    # is kept.
+    inactive_before = now_unix - ctx["max_inactive_days"] * SECONDS_PER_DAY if ctx["max_inactive_days"] > 0 else None
+    sort = dict(AGENTS_SORT)
 
     p = pager("agents")
     while p.next():
-        data, err = get_json(ctx["base_url"] + AGENTS_PATH,
-                             params={"limit": str(ctx["page_size"]), "offset": str(offset)},
-                             **ctx["http_options"])
+        params = {"limit": str(ctx["page_size"]), "offset": str(offset)}
+        params.update(sort)
+        data, err = get_json(ctx["base_url"] + AGENTS_PATH, params=params, **ctx["http_options"])
+        if err and p.page == 1 and sort and err.startswith("status 400"):
+            # The sort parameters are the one part of the request a release
+            # might not accept. A manager that refuses them still lists its
+            # agents in its own order, which is how the walk ran before they
+            # were added, so that beats failing the task.
+            print("{}: the manager rejected the sort parameters ({}); walking the agent list in the manager's default order".format(VENDOR, err))
+            sort = {}
+            data, err = get_json(ctx["base_url"] + AGENTS_PATH,
+                                 params={"limit": str(ctx["page_size"]), "offset": str(offset)},
+                                 **ctx["http_options"])
         if err:
             if p.page == 1:
                 # Nothing was read at all; see "Failing the task".
@@ -318,38 +404,61 @@ def fetch_and_report_agents(ctx):
                 if hint:
                     print("{}: {}".format(VENDOR, hint))
                 fail("{}: could not read the agent list: {}".format(VENDOR, err))
-            walk_err = "page {} failed after reporting {}: {}".format(p.page, reported, err)
+            result["walk_err"] = "page {} failed after reporting {}: {}".format(p.page, result["reported"], err)
             break
 
         data = as_dict(data)
         rows = as_list(data.get("agents"))
+        pagination = as_dict(data.get("pagination"))
+        # total is documented as an integer; a release that quotes it is still
+        # read rather than left to the short-page termination alone.
+        page_total = as_int(pagination.get("total"), default=-1)
+        if page_total >= 0:
+            result["total"] = page_total
+        print("{}: page {}: offset {}, {} rows{}".format(
+            VENDOR, p.page, offset, len(rows),
+            ", {} total".format(result["total"]) if result["total"] != None else ""))
+
         for row in rows:
             if type(row) != "dict":
-                counts["unusable"] += 1
+                result["counts"]["unusable"] += 1
                 continue
-            if not ctx["include_unlinked"] and as_text(row.get("status")).lower() == STATUS_UNLINKED:
-                counts["unlinked"] += 1
+            # The repeat check comes first so a row the manager shifted between
+            # pages is not tallied twice; a row without a uuid is counted as
+            # unusable by build_asset.
+            uuid = as_text(row.get("uuid"))
+            if uuid in seen:
+                result["counts"]["duplicate"] += 1
+                continue
+            if uuid:
+                seen[uuid] = True
+            status = as_text(row.get("status")).lower() or "unknown"
+            result["statuses"][status] = result["statuses"].get(status, 0) + 1
+            if result["manager_total"] == None and as_int(row.get("total_agents")) > 0:
+                result["manager_total"] = as_int(row.get("total_agents"))
+            if not ctx["include_unlinked"] and status == STATUS_UNLINKED:
+                result["counts"]["unlinked"] += 1
+                continue
+            last_connect = as_int(row.get("last_connect"))
+            if inactive_before != None and last_connect > 0 and last_connect <= inactive_before:
+                result["counts"]["inactive"] += 1
                 continue
             asset = build_asset(ctx, row)
             if asset == None:
-                counts["unusable"] += 1
+                result["counts"]["unusable"] += 1
                 continue
-            if asset.id in seen:
-                counts["duplicate"] += 1
-                continue
-            seen[asset.id] = True
-            reported += report_asset(asset)
+            result["reported"] += report_asset(asset)
+            if last_connect > 0:
+                for days in IDLE_DAYS:
+                    if last_connect <= now_unix - days * SECONDS_PER_DAY:
+                        result["idle"][days] += 1
 
-        pagination = as_dict(data.get("pagination"))
-        page_total = pagination.get("total")
-        if type(page_total) == "int":
-            total = page_total
         offset += len(rows)
         limit = as_int(pagination.get("limit")) or ctx["page_size"]
-        if not rows or (total != None and offset >= total) or len(rows) < limit:
+        if not rows or (result["total"] != None and offset >= result["total"]) or len(rows) < limit:
             break
 
-    return reported, counts, total, walk_err
+    return result
 
 
 def main(**kwargs):
@@ -366,6 +475,7 @@ def main(**kwargs):
         "namespace": parsed.hostname.lower(),
         "page_size": get_int(kwargs, "page_size", default=DEFAULT_PAGE_SIZE),
         "include_unlinked": get_bool(kwargs, "include_unlinked", default=False),
+        "max_inactive_days": get_int(kwargs, "max_inactive_days", default=0),
         "http_options": get_http_options(kwargs, headers={
             "X-ApiKeys": "accessKey={}; secretKey={}".format(
                 get_string(kwargs, "access_key").strip(), get_string(kwargs, "secret_key").strip()),
@@ -376,20 +486,37 @@ def main(**kwargs):
 
     check_server(ctx)
     ctx["groups_by_id"] = fetch_agent_groups(ctx)
-    reported, counts, total, walk_err = fetch_and_report_agents(ctx)
+    result = fetch_and_report_agents(ctx)
+    reported = result["reported"]
+    counts = result["counts"]
 
+    if result["statuses"]:
+        print("{}: agents by status: {}".format(
+            VENDOR, ", ".join(["{}={}".format(status, n) for status, n in sorted(result["statuses"].items())])))
+    if result["manager_total"] != None:
+        print("{}: the manager's own total_agents counter is {}".format(VENDOR, result["manager_total"]))
     if counts["unlinked"]:
         print("{}: skipped {} unlinked agents; enable include_unlinked to import them".format(VENDOR, counts["unlinked"]))
+    if counts["inactive"]:
+        print("{}: skipped {} agents whose last check-in is older than {} days (max_inactive_days)".format(
+            VENDOR, counts["inactive"], ctx["max_inactive_days"]))
     if counts["unusable"]:
         print("{}: skipped {} records with no usable agent uuid, hostname, address, or MAC".format(VENDOR, counts["unusable"]))
     if counts["duplicate"]:
-        print("{}: skipped {} agent rows repeated across pages".format(VENDOR, counts["duplicate"]))
-    if total != None:
-        print("{}: reported {} of {} agents".format(VENDOR, reported, total))
+        print("{}: skipped {} agent rows repeated across pages; a repeat usually means another row was pushed off a page while the list changed, so rerun the task to pick up any agent that was displaced".format(VENDOR, counts["duplicate"]))
+    if result["total"] != None:
+        print("{}: reported {} of {} agents".format(VENDOR, reported, result["total"]))
     else:
         print("{}: reported {} agents".format(VENDOR, reported))
-    if walk_err != None:
-        fail("{}: {}".format(VENDOR, walk_err))
+    if reported and max(result["idle"].values()) > 0:
+        print("{}: last check-in of the reported agents: {}".format(
+            VENDOR, ", ".join(["{} older than {} days".format(result["idle"][days], days) for days in IDLE_DAYS])))
+        if ctx["max_inactive_days"] > 0:
+            print("{}: max_inactive_days is set, so the reported agents carry the import time as their last seen time and the organization's stale asset expiration does not filter them".format(VENDOR))
+        else:
+            print("{}: the console drops an imported record whose last seen time, last_connect here, is older than the organization's stale asset expiration; its task log line \"filtered N devices older than the stale asset threshold\" gives the number, and max_inactive_days makes this integration apply its own cut-off instead".format(VENDOR))
+    if result["walk_err"] != None:
+        fail("{}: {}".format(VENDOR, result["walk_err"]))
     if not reported:
         print("{}: no agents retrieved".format(VENDOR))
     return None

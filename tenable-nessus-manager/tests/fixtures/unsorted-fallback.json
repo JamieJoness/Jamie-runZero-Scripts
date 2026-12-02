@@ -1,0 +1,274 @@
+{
+  "name": "unsorted-fallback",
+  "integration": "tenable-nessus-manager",
+  "description": "A manager that rejects the sort parameters with a 400. The first agent request carries sort_by and sort_order and is refused; the walk logs that, repeats the first page without them, and finishes the same three-page walk in the manager's own order with no sort parameter on any later request. The imported estate is identical to paged.",
+  "kwargs": {
+    "url": "$BASE",
+    "access_key": "fixture-access-key",
+    "secret_key": "fixture-secret-key",
+    "page_size": "2"
+  },
+  "routes": [
+    {
+      "name": "properties",
+      "match": {
+        "method": "GET",
+        "path": "/server/properties"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": {
+            "nessus_type": "Nessus Manager",
+            "server_version": "10.11.3",
+            "plugin_set": "202612010000"
+          }
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    },
+    {
+      "name": "agent-groups",
+      "match": {
+        "method": "GET",
+        "path": "/agent-groups"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": {
+            "groups": [
+              {
+                "id": 7,
+                "name": "Windows Servers"
+              }
+            ]
+          }
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    },
+    {
+      "name": "sort-rejected",
+      "match": {
+        "method": "GET",
+        "path": "/agents",
+        "query_contains": "sort_by="
+      },
+      "responses": [
+        {
+          "status": 400,
+          "json": {
+            "error": "Invalid parameter: sort_by"
+          }
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    },
+    {
+      "name": "page-three",
+      "match": {
+        "method": "GET",
+        "path": "/agents",
+        "query_contains": "offset=4"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": {
+            "agents": [
+              {
+                "id": 4,
+                "uuid": "dddddddd-0000-4000-8000-000000000004",
+                "name": "fixture-04",
+                "ip": "10.30.0.4",
+                "mac_addrs": "00:16:3e:00:00:04",
+                "platform": "LINUX",
+                "distro": "es8-x86-64",
+                "core_version": "10.7.2",
+                "status": "unlinked",
+                "linked_on": 1577836800,
+                "last_connect": 1577836800,
+                "unlinked_on": 1580515200,
+                "groups": [],
+                "safe_mode": "0",
+                "total_agents": "5"
+              }
+            ],
+            "pagination": {
+              "total": 5,
+              "limit": 2,
+              "offset": 4
+            }
+          }
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    },
+    {
+      "name": "page-two",
+      "match": {
+        "method": "GET",
+        "path": "/agents",
+        "query_contains": "offset=2"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": {
+            "agents": [
+              {
+                "id": 2,
+                "uuid": "bbbbbbbb-0000-4000-8000-000000000002",
+                "name": "fixture-02",
+                "ip": "10.30.0.2",
+                "mac_addrs": "00:16:3e:00:00:02",
+                "platform": "LINUX",
+                "distro": "ubuntu2204-amd64",
+                "core_version": "10.7.2",
+                "status": "offline",
+                "linked_on": 1577836800,
+                "last_connect": 1577836800,
+                "groups": [],
+                "safe_mode": "0",
+                "total_agents": "5",
+                "last_scanned": 1767225600
+              },
+              {
+                "id": 3,
+                "uuid": "cccccccc-0000-4000-8000-000000000003",
+                "name": "fixture-03",
+                "ip": "10.30.0.3",
+                "mac_addrs": "00:16:3e:00:00:03",
+                "platform": "DARWIN",
+                "distro": "macosx",
+                "core_version": "10.7.2",
+                "status": "offline",
+                "linked_on": 1577836800,
+                "last_connect": 1577836800,
+                "groups": [],
+                "safe_mode": "0",
+                "total_agents": "5"
+              }
+            ],
+            "pagination": {
+              "total": 5,
+              "limit": 2,
+              "offset": 2
+            }
+          }
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    },
+    {
+      "name": "page-one",
+      "match": {
+        "method": "GET",
+        "path": "/agents"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": {
+            "agents": [
+              {
+                "id": 1,
+                "uuid": "aaaaaaaa-0000-4000-8000-000000000001",
+                "name": "fixture-01",
+                "ip": "10.30.0.1",
+                "mac_addrs": "00:16:3e:00:00:01",
+                "platform": "WINDOWS",
+                "distro": "win-x86-64",
+                "core_version": "10.7.2",
+                "status": "online",
+                "linked_on": 1577836800,
+                "last_connect": 4102444800,
+                "groups": [
+                  {
+                    "id": 7,
+                    "name": "Windows Servers"
+                  }
+                ],
+                "safe_mode": "0",
+                "total_agents": "5",
+                "last_scanned": 0
+              },
+              {
+                "id": 2,
+                "uuid": "bbbbbbbb-0000-4000-8000-000000000002",
+                "name": "fixture-02",
+                "ip": "10.30.0.2",
+                "mac_addrs": "00:16:3e:00:00:02",
+                "platform": "LINUX",
+                "distro": "ubuntu2204-amd64",
+                "core_version": "10.7.2",
+                "status": "offline",
+                "linked_on": 1577836800,
+                "last_connect": 1577836800,
+                "groups": [],
+                "safe_mode": "0",
+                "total_agents": "5",
+                "last_scanned": 1767225600
+              }
+            ],
+            "pagination": {
+              "total": 5,
+              "limit": 2,
+              "offset": 0
+            }
+          }
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    }
+  ],
+  "default_response": {
+    "status": 404,
+    "text": "no fixture route"
+  },
+  "expect": {
+    "asset_count": 3,
+    "ids": [
+      "tenable-nessus-manager:$HOST:aaaaaaaa-0000-4000-8000-000000000001",
+      "tenable-nessus-manager:$HOST:bbbbbbbb-0000-4000-8000-000000000002",
+      "tenable-nessus-manager:$HOST:cccccccc-0000-4000-8000-000000000003"
+    ],
+    "ids_absent": [
+      "tenable-nessus-manager:$HOST:dddddddd-0000-4000-8000-000000000004"
+    ],
+    "request_count": 6,
+    "requests_include": [
+      {
+        "method": "GET",
+        "path": "/agents",
+        "query_contains": "sort_by=name"
+      },
+      {
+        "method": "GET",
+        "path": "/agents",
+        "query_contains": "offset=2"
+      },
+      {
+        "method": "GET",
+        "path": "/agents",
+        "query_contains": "offset=4"
+      }
+    ],
+    "requests_absent": [
+      {
+        "query_contains": "offset=2&sort_by"
+      },
+      {
+        "query_contains": "offset=4&sort_by"
+      }
+    ],
+    "log_contains": [
+      "tenable-nessus-manager: the manager rejected the sort parameters (status 400",
+      "tenable-nessus-manager: page 1: offset 0, 2 rows, 5 total",
+      "tenable-nessus-manager: page 3: offset 4, 1 rows, 5 total",
+      "tenable-nessus-manager: reported 3 of 5 agents"
+    ]
+  },
+  "check_determinism": true
+}
