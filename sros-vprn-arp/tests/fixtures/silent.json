@@ -1,0 +1,23 @@
+{
+  "name": "silent",
+  "description": "The router never answers (a firewall silently dropping UDP/161, or the wrong address). Discovery must give up after the configured retries and the run must end in error naming the router, rather than spinning or reporting an empty estate. retries=1 keeps the scenario fast.",
+  "kwargs": {
+    "hosts": "$SNMP_HOST:$SNMP_PORT",
+    "username": "runzero",
+    "auth_protocol": "sha1",
+    "auth_password": "fixture-pass",
+    "timeout": "1",
+    "retries": "1"
+  },
+  "snmp": {
+    "drop_all": true,
+    "users": [{"name": "runzero", "auth": "sha1", "password": "fixture-pass"}],
+    "contexts": {"": {"system": {"name": "pe1"}}}
+  },
+  "expect": {
+    "asset_count": 0,
+    "request_count": 2,
+    "error_contains": ["engine discovery failed: no response after 2 attempt(s)"]
+  },
+  "check_determinism": false
+}

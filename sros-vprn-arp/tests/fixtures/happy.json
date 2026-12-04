@@ -1,0 +1,149 @@
+{
+  "name": "happy",
+  "description": "One 7750 SR with a Base router and two VPRNs, read over SNMPv3 authNoPriv (SHA-1). vRtrConfTable in the system context lists Base (type 1), CUST-A (service 100), a VPRN with the agent-assigned name vprn200 (service 200) and the management router (type 1, not a VPRN, never polled). CUST-A is read through context vprn100 from ipNetToPhysicalTable and carries 120 generated rows so the walk spans several GETBULK pages trimmed to the 1400 byte SR OS packet size, which forces the partial-row refetch path; one host has an IPv4 and an IPv6 neighbor entry that must land on one asset, one entry is static, and a shared MAC seen on four addresses (max_addresses_per_mac is 3 here) must be skipped as a gateway. vprn200 only implements the legacy ipNetToMediaTable and has no readable interface table, so the fallback walk must be used, entries keep their ifIndex, and its own interface address can only be recognised by its local(5) type. The Base context carries every kind of junk a real table has: the router's own interface address (type other, MAC equal to ifPhysAddress), an invalid(2) row, an incomplete entry with an empty MAC, a multicast MAC, the broadcast MAC, an all-zero MAC, a link-local IPv6 neighbor and an APIPA address. Only the real host survives. The router itself is reported with its system name and SR OS version. no_mac_in_id is skipped because an ARP entry has no identifier but its MAC, and the endpoint assetType is declared no-id-match no-id-break so the id never drives a merge.",
+  "kwargs": {
+    "hosts": "$SNMP_HOST:$SNMP_PORT",
+    "username": "runzero",
+    "auth_protocol": "sha",
+    "auth_password": "fixture-pass",
+    "max_addresses_per_mac": "3",
+    "max_repetitions": "20"
+  },
+  "snmp": {
+    "engine_id": "80000bbe03001122334455",
+    "trim_partial_row": true,
+    "users": [{"name": "runzero", "auth": "sha1", "password": "fixture-pass"}],
+    "contexts": {
+      "": {
+        "system": {"name": "pe1.example.net", "descr": "TiMOS-C-22.10.R1 cpm/hops64 7750 SR Copyright (c) 2000-2022. All rights reserved.", "object_id": "1.3.6.1.4.1.6527.1.3.1"},
+        "vrtrs": [
+          {"id": 1, "name": "Base", "type": 1, "service_id": 0},
+          {"id": 2, "name": "CUST-A", "type": 2, "service_id": 100},
+          {"id": 3, "name": "vprn200", "type": 2, "service_id": 200},
+          {"id": 4095, "name": "management", "type": 1, "service_id": 0}
+        ],
+        "interfaces": [
+          {"ifindex": 1, "name": "system", "mac": "00:16:4d:00:00:01"},
+          {"ifindex": 2, "name": "to-core", "mac": "00:16:4d:00:00:02"}
+        ],
+        "arp": [
+          {"ifindex": 2, "ip": "192.0.2.1", "mac": "00:16:4d:00:00:02", "type": 1},
+          {"ifindex": 2, "ip": "192.0.2.10", "mac": "00:00:5e:00:53:10", "type": 3},
+          {"ifindex": 2, "ip": "192.0.2.11", "mac": "00:00:5e:00:53:11", "type": 2},
+          {"ifindex": 2, "ip": "192.0.2.12", "mac": "", "type": 3},
+          {"ifindex": 2, "ip": "192.0.2.13", "mac": "01:00:5e:00:00:fb", "type": 3},
+          {"ifindex": 2, "ip": "192.0.2.14", "mac": "ff:ff:ff:ff:ff:ff", "type": 3},
+          {"ifindex": 2, "ip": "192.0.2.15", "mac": "00:00:00:00:00:00", "type": 3},
+          {"ifindex": 2, "ip": "fe80::200:5eff:fe00:5316", "mac": "00:00:5e:00:53:16", "type": 3},
+          {"ifindex": 2, "ip": "169.254.1.5", "mac": "00:00:5e:00:53:17", "type": 3}
+        ]
+      },
+      "vprn100": {
+        "interfaces": [
+          {"ifindex": 3, "name": "to-cust-a", "mac": "00:16:4d:00:00:03"},
+          {"ifindex": 4, "name": "to-cust-a-dmz", "mac": "00:16:4d:00:00:04"}
+        ],
+        "arp": [
+          {"ifindex": 3, "ip": "10.100.0.1", "mac": "00:16:4d:00:00:03", "type": 1},
+          {"ifindex": 3, "ip": "10.100.0.10", "mac": "00:50:56:aa:bb:01", "type": 3},
+          {"ifindex": 3, "ip": "2001:db8:100::10", "mac": "00:50:56:aa:bb:01", "type": 3},
+          {"ifindex": 3, "ip": "10.100.0.11", "mac": "00:50:56:aa:bb:02", "type": 4},
+          {"ifindex": 4, "ip": "10.100.1.1", "mac": "00:00:0c:9f:f0:01", "type": 3},
+          {"ifindex": 4, "ip": "10.100.1.2", "mac": "00:00:0c:9f:f0:01", "type": 3},
+          {"ifindex": 4, "ip": "10.100.1.3", "mac": "00:00:0c:9f:f0:01", "type": 3},
+          {"ifindex": 4, "ip": "10.100.1.4", "mac": "00:00:0c:9f:f0:01", "type": 3}
+        ],
+        "arp_range": [
+          {"ifindex": 4, "start_ip": "10.100.5.1", "count": 120, "mac_prefix": "00:50:56:cc:00", "type": 3}
+        ]
+      },
+      "vprn200": {
+        "arp_media": [
+          {"ifindex": 7, "ip": "10.200.0.1", "mac": "00:16:4d:00:00:07", "type": 5},
+          {"ifindex": 7, "ip": "10.200.0.20", "mac": "00:50:56:aa:bb:03", "type": 3}
+        ]
+      }
+    }
+  },
+  "expect": {
+    "asset_count": 125,
+    "assets": [
+      {
+        "id": "sros-vprn-arp:default:router:80000bbe03001122334455",
+        "fields": {
+          "_attrType": "router",
+          "hostnames": "pe1.example.net",
+          "os": "SR OS",
+          "osVersion": "22.10.R1",
+          "deviceType": "Router",
+          "sros_vprns": "CUST-A (100),vprn200 (200)",
+          "sros_contexts_read": "3"
+        },
+        "fields_absent": ["sros_contexts_failed"]
+      },
+      {
+        "id": "sros-vprn-arp:default:endpoint:00:50:56:aa:bb:01",
+        "fields": {
+          "_attrType": "endpoint",
+          "macAddresses": "00:50:56:aa:bb:01",
+          "sros_addresses": "10.100.0.10,2001:db8:100::10",
+          "sros_contexts": "CUST-A",
+          "sros_vprn_ids": "100",
+          "sros_interfaces": "CUST-A:to-cust-a",
+          "sros_entry_types": "dynamic",
+          "sros_routers": "pe1.example.net"
+        }
+      },
+      {
+        "id": "sros-vprn-arp:default:endpoint:00:50:56:aa:bb:02",
+        "fields": {"sros_addresses": "10.100.0.11", "sros_entry_types": "static"}
+      },
+      {
+        "id": "sros-vprn-arp:default:endpoint:00:50:56:aa:bb:03",
+        "fields": {"sros_addresses": "10.200.0.20", "sros_contexts": "vprn200", "sros_interfaces": "vprn200:ifIndex 7"}
+      },
+      {
+        "id": "sros-vprn-arp:default:endpoint:00:00:5e:00:53:10",
+        "fields": {"sros_addresses": "192.0.2.10", "sros_contexts": "Base", "sros_interfaces": "Base:to-core"},
+        "fields_absent": ["sros_vprn_ids"]
+      },
+      {
+        "id": "sros-vprn-arp:default:endpoint:00:50:56:cc:00:77",
+        "fields": {"sros_addresses": "10.100.5.120", "sros_interfaces": "CUST-A:to-cust-a-dmz"}
+      }
+    ],
+    "ids_absent": [
+      "sros-vprn-arp:default:endpoint:00:16:4d:00:00:02",
+      "sros-vprn-arp:default:endpoint:00:16:4d:00:00:03",
+      "sros-vprn-arp:default:endpoint:00:16:4d:00:00:07",
+      "sros-vprn-arp:default:endpoint:00:00:5e:00:53:11",
+      "sros-vprn-arp:default:endpoint:01:00:5e:00:00:fb",
+      "sros-vprn-arp:default:endpoint:00:00:5e:00:53:16",
+      "sros-vprn-arp:default:endpoint:00:00:5e:00:53:17",
+      "sros-vprn-arp:default:endpoint:00:00:0c:9f:f0:01"
+    ],
+    "requests_include": [
+      {"method": "SNMP", "path": "DISCOVERY"},
+      {"method": "SNMP", "path": "GET", "body_contains": "1.3.6.1.2.1.1.5.0"},
+      {"method": "SNMP", "path": "GETBULK", "body_contains": "1.3.6.1.4.1.6527.3.1.2.3.1.1.4"},
+      {"method": "SNMP", "path": "GETBULK vprn100", "body_contains": "1.3.6.1.2.1.4.35.1.4"},
+      {"method": "SNMP", "path": "GETBULK vprn200", "body_contains": "1.3.6.1.2.1.4.22.1.2"}
+    ],
+    "requests_absent": [
+      {"path_contains": "management"},
+      {"path_contains": "BAD-DIGEST"},
+      {"path_contains": "TIME-WINDOW"}
+    ],
+    "min_requests": 16,
+    "log_contains": [
+      "124 endpoints reported",
+      "2 router-owned",
+      "2 type-filtered",
+      "4 unusable MAC",
+      "2 unusable address",
+      "1 shared MACs skipped",
+      "skipping 00:00:0c:9f:f0:01 seen with 4 addresses"
+    ]
+  },
+  "invariants": {"skip": ["no_mac_in_id"]}
+}

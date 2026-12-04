@@ -1,0 +1,31 @@
+{
+  "name": "vprn-access-denied",
+  "description": "The user can read the system context, so VPRN discovery works, but its access group has no context entry for the VPRNs and SR OS answers every vprn<id> context with authorizationError. With the Base router excluded there is nothing readable at all, so the router must be reported as failed with the access group guidance, and the task must end in error.",
+  "kwargs": {
+    "hosts": "$SNMP_HOST:$SNMP_PORT",
+    "username": "runzero",
+    "auth_protocol": "sha1",
+    "auth_password": "fixture-pass",
+    "include_base_router": "false",
+    "report_routers": "false"
+  },
+  "snmp": {
+    "unknown_context": "authorization_error",
+    "users": [{"name": "runzero", "auth": "sha1", "password": "fixture-pass"}],
+    "contexts": {
+      "": {
+        "system": {"name": "pe1", "descr": "TiMOS-C-22.10.R1", "object_id": "1.3.6.1.4.1.6527.1.3.1"},
+        "vrtrs": [
+          {"id": 1, "name": "Base", "type": 1, "service_id": 0},
+          {"id": 2, "name": "CUST-A", "type": 2, "service_id": 100}
+        ]
+      }
+    }
+  },
+  "expect": {
+    "asset_count": 0,
+    "log_contains": ["context vprn prefix-match", "snmp error status 16"],
+    "error_contains": ["no context could be read", "CUST-A"]
+  },
+  "check_determinism": false
+}

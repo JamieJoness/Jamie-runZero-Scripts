@@ -1,0 +1,182 @@
+{
+  "name": "dry-run",
+  "integration": "runzero-rerun-failed-scans",
+  "description": "dry_run on: every read happens, including the export lookup that shows whether the sensitive parameters can be recovered, but no PUT, PATCH or POST is made, and the summary says what would have been created.",
+  "kwargs": {
+    "url": "$BASE",
+    "org_api_token": "OT9f8e7d6c5b4a39281706f5e4d3c2b1a0",
+    "dry_run": "true"
+  },
+  "routes": [
+    {
+      "name": "failed task search",
+      "match": {
+        "method": "GET",
+        "path": "/api/v1.0/org/tasks",
+        "query_contains": "status%3Aerror"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": [
+            {
+              "id": "f1f1f1f1-1111-4222-8333-444444444444",
+              "organization_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+              "agent_id": "a0a0a0a0-1111-4222-8333-444444444444",
+              "explorer_group_id": null,
+              "site_id": "77777777-6666-5555-4444-333333333333",
+              "created_at": 1764640800,
+              "created_by": "jamie@example.com",
+              "updated_at": 1764641100,
+              "type": "scan",
+              "status": "error",
+              "error": "explorer disconnected",
+              "params": {
+                "targets": "10.42.0.0/24",
+                "excludes": "",
+                "nameservers": "",
+                "rate": "1000",
+                "max-host-rate": "20",
+                "passes": "3",
+                "max-attempts": "3",
+                "max-sockets": "500",
+                "max-group-size": "4096",
+                "max-ttl": "255",
+                "tos": "0",
+                "tcp-ports": "defaults",
+                "tcp-excludes": "",
+                "screenshots": "true",
+                "probes": "arp,echo,snmp,syn",
+                "snmp-comms": "[redacted]",
+                "credentials": "[redacted]",
+                "scan-tags": "env=prod",
+                "subnet-ping": "false",
+                "host-ping": "false",
+                "max-data-acquisition-hours": "6",
+                "max-data-acquisition-end-ts": "1764662400",
+                "task_id": "f1f1f1f1-1111-4222-8333-444444444444",
+                "site_id": "77777777-6666-5555-4444-333333333333",
+                "server-time": "1764640800000000000",
+                "agent-settings": "{\"max_memory\":4096}"
+              },
+              "stats": {},
+              "hidden": false,
+              "parent_id": "d1d1d1d1-1111-4222-8333-444444444444",
+              "recur": false,
+              "recur_frequency": "once",
+              "start_time": 1764640800,
+              "name": "Nightly scan",
+              "description": "",
+              "grace_period": 0,
+              "source_id": 1,
+              "template_id": "00000000-0000-0000-0000-000000000000",
+              "hosted_zone_id": "00000000-0000-0000-0000-000000000000",
+              "site_name": "Lab",
+              "agent_name": "lab-explorer"
+            }
+          ]
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    },
+    {
+      "name": "canceled task search",
+      "match": {
+        "method": "GET",
+        "path": "/api/v1.0/org/tasks",
+        "query_contains": "status%3Acancel"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": []
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    },
+    {
+      "name": "later activity: nothing",
+      "match": {
+        "method": "GET",
+        "path": "/api/v1.0/org/tasks",
+        "query_contains": "created_at%3A%3E"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": []
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    },
+    {
+      "name": "stored parameters",
+      "match": {
+        "method": "GET",
+        "path": "/api/v1.0/export/org/tasks.json"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": [
+            {
+              "id": "f1f1f1f1-1111-4222-8333-444444444444",
+              "params": {
+                "targets": "10.42.0.0/24",
+                "excludes": "",
+                "nameservers": "",
+                "rate": "1000",
+                "max-host-rate": "20",
+                "passes": "3",
+                "max-attempts": "3",
+                "max-sockets": "500",
+                "max-group-size": "4096",
+                "max-ttl": "255",
+                "tos": "0",
+                "tcp-ports": "defaults",
+                "tcp-excludes": "",
+                "screenshots": "true",
+                "probes": "arp,echo,snmp,syn",
+                "snmp-comms": "public,lab-ro",
+                "credentials": "c1c1c1c1-1111-4222-8333-444444444444\tc2c2c2c2-1111-4222-8333-444444444444",
+                "scan-tags": "env=prod",
+                "subnet-ping": "false",
+                "host-ping": "false",
+                "max-data-acquisition-hours": "6",
+                "max-data-acquisition-end-ts": "1764662400",
+                "task_id": "f1f1f1f1-1111-4222-8333-444444444444",
+                "site_id": "77777777-6666-5555-4444-333333333333",
+                "server-time": "1764640800000000000",
+                "agent-settings": "{\"max_memory\":4096}"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "default_response": {
+    "status": 404,
+    "text": "no fixture route"
+  },
+  "expect": {
+    "asset_count": 0,
+    "request_count": 6,
+    "requests_absent": [
+      {
+        "method": "PUT"
+      },
+      {
+        "method": "PATCH"
+      },
+      {
+        "method": "POST"
+      }
+    ],
+    "log_contains": [
+      "rerun-failed-scans: dry run, nothing will be created",
+      "rerun-failed-scans: dry run, would create a scan in site 77777777-6666-5555-4444-333333333333 named Nightly scan with 21 parameter(s) and runner agent_id:a0a0a0a0-1111-4222-8333-444444444444",
+      "rerun-failed-scans: dry run complete, 1 scan(s) would have been rerun"
+    ]
+  }
+}

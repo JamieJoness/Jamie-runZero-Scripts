@@ -1,0 +1,51 @@
+{
+  "name": "time-window",
+  "description": "An MD5 user against an agent whose first authenticated answer is a usmStatsNotInTimeWindows report (as happens when the discovery report carried stale boots/time, or the agent rebooted mid-run). The client must adopt the agent's boots and time from the authenticated report and retry the same request transparently, so the run completes with the full inventory and the operator never sees the resync. Interface resolution is on but the context has no ifXTable, so names fall back to ifDescr.",
+  "kwargs": {
+    "hosts": "$SNMP_HOST:$SNMP_PORT",
+    "username": "legacy",
+    "auth_protocol": "md5",
+    "auth_password": "fixture-pass"
+  },
+  "snmp": {
+    "engine_id": "80000bbe0300aabbccddee",
+    "start_out_of_window": true,
+    "users": [{"name": "legacy", "auth": "md5", "password": "fixture-pass"}],
+    "contexts": {
+      "": {
+        "system": {"name": "pe-old", "descr": "TiMOS-C-16.0.R9 cpm/hops64 7750 SR Copyright (c) 2000-2019.", "object_id": "1.3.6.1.4.1.6527.1.3.1"},
+        "vrtrs": [
+          {"id": 1, "name": "Base", "type": 1, "service_id": 0},
+          {"id": 2, "name": "vprn300", "type": 2, "service_id": 300}
+        ]
+      },
+      "vprn300": {
+        "interfaces": [{"ifindex": 5, "descr": "cust-b-lan", "mac": "00:16:4d:00:00:05"}],
+        "arp": [
+          {"ifindex": 5, "ip": "10.30.0.1", "mac": "00:16:4d:00:00:05", "type": 1},
+          {"ifindex": 5, "ip": "10.30.0.50", "mac": "00:50:56:aa:bb:50", "type": 3}
+        ]
+      }
+    }
+  },
+  "expect": {
+    "asset_count": 2,
+    "assets": [
+      {
+        "id": "sros-vprn-arp:default:endpoint:00:50:56:aa:bb:50",
+        "fields": {"sros_addresses": "10.30.0.50", "sros_interfaces": "vprn300:cust-b-lan", "sros_routers": "pe-old"}
+      },
+      {
+        "id": "sros-vprn-arp:default:router:80000bbe0300aabbccddee",
+        "fields": {"osVersion": "16.0.R9", "sros_contexts_read": "2"}
+      }
+    ],
+    "requests_include": [
+      {"method": "SNMP", "path": "TIME-WINDOW"},
+      {"method": "SNMP", "path": "GETBULK vprn300", "body_contains": "1.3.6.1.2.1.2.2.1.2"}
+    ],
+    "log_contains": ["1 endpoints reported"],
+    "log_absent": ["could not be read"]
+  },
+  "invariants": {"skip": ["no_mac_in_id"]}
+}

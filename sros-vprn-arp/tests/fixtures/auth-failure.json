@@ -1,0 +1,23 @@
+{
+  "name": "auth-failure",
+  "description": "The password is wrong. Engine discovery still succeeds, because it is unauthenticated, and the first authenticated request draws a usmStatsWrongDigests report. That must end the task in error naming the cause; reporting zero assets and exiting 0 is what an empty router looks like.",
+  "kwargs": {
+    "hosts": "$SNMP_HOST:$SNMP_PORT",
+    "username": "runzero",
+    "auth_protocol": "sha1",
+    "auth_password": "not-the-password"
+  },
+  "snmp": {
+    "users": [{"name": "runzero", "auth": "sha1", "password": "fixture-pass"}],
+    "contexts": {"": {"system": {"name": "pe1", "descr": "TiMOS-C-22.10.R1", "object_id": "1.3.6.1.4.1.6527.1.3.1"}}}
+  },
+  "expect": {
+    "asset_count": 0,
+    "requests_include": [
+      {"method": "SNMP", "path": "DISCOVERY"},
+      {"method": "SNMP", "path": "BAD-DIGEST"}
+    ],
+    "error_contains": ["1 of 1 routers could not be read", "authentication failed, wrong password or protocol (usmStatsWrongDigests)"]
+  },
+  "check_determinism": false
+}

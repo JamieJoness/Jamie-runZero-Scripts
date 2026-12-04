@@ -1,0 +1,376 @@
+{
+  "name": "happy",
+  "integration": "runzero-rerun-failed-scans",
+  "description": "The whole loop for one failed run of a recurring scan. The failure search (type:scan recur:false updated_at:<25h status:error) returns yesterday's child task, errored with 'explorer disconnected'; the canceled search returns nothing. The script then checks whether the same scan ran again since: the recurring parent's children created after the failure, reruns carrying this lineage in their description, and same-name same-site same-Explorer tasks. All three are empty, so a rerun is due. The stored parameters are read from /export/org/tasks.json because /org/tasks redacts credentials and snmp-comms to the literal [redacted] (platform actions/authz/scrub/scrub.go); the export returns them in clear, including a tab-separated credential id list. The PUT to /org/sites/{site}/scan must carry the failed task's Explorer, name, targets, probes, scan-tags, the recovered snmp-comms, scan-frequency once, and the lineage marker in the description, and must NOT carry dispatch-time parameters (task_id, server-time, agent-settings, max-data-acquisition-end-ts -- the last is an absolute deadline that would abort the rerun on arrival) nor any [redacted] literal. The created task comes back with credentials and max-data-acquisition-hours missing and snmp-comms redacted, which is what the real scan handler does (api_org_sites_scan.go builds params from a fixed key list and apiSetProbesAndOptions). A redacted stored value means the scan API took that probe option, so it is trusted and NOT sent again; exactly credentials and max-data-acquisition-hours are applied through PATCH /org/tasks/{id} together with a start_time that releases the five minute hold. ldap-password is redacted in the list but empty in the export, so it travels in the PUT as an empty value and nowhere else.",
+  "kwargs": {
+    "url": "$BASE",
+    "org_api_token": "OT9f8e7d6c5b4a39281706f5e4d3c2b1a0"
+  },
+  "routes": [
+    {
+      "name": "failed task search",
+      "match": {
+        "method": "GET",
+        "path": "/api/v1.0/org/tasks",
+        "query_contains": "status%3Aerror"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": [
+            {
+              "id": "f1f1f1f1-1111-4222-8333-444444444444",
+              "organization_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+              "agent_id": "a0a0a0a0-1111-4222-8333-444444444444",
+              "explorer_group_id": null,
+              "site_id": "77777777-6666-5555-4444-333333333333",
+              "created_at": 1764640800,
+              "created_by": "jamie@example.com",
+              "updated_at": 1764641100,
+              "type": "scan",
+              "status": "error",
+              "error": "explorer disconnected",
+              "params": {
+                "targets": "10.42.0.0/24",
+                "excludes": "",
+                "nameservers": "",
+                "rate": "1000",
+                "max-host-rate": "20",
+                "passes": "3",
+                "max-attempts": "3",
+                "max-sockets": "500",
+                "max-group-size": "4096",
+                "max-ttl": "255",
+                "tos": "0",
+                "tcp-ports": "defaults",
+                "tcp-excludes": "",
+                "screenshots": "true",
+                "probes": "arp,echo,snmp,syn",
+                "snmp-comms": "[redacted]",
+                "snmp-v3-username": "[redacted]",
+                "ldap-password": "[redacted]",
+                "credentials": "[redacted]",
+                "scan-tags": "env=prod",
+                "subnet-ping": "false",
+                "host-ping": "false",
+                "max-data-acquisition-hours": "6",
+                "max-data-acquisition-end-ts": "1764662400",
+                "task_id": "f1f1f1f1-1111-4222-8333-444444444444",
+                "site_id": "77777777-6666-5555-4444-333333333333",
+                "server-time": "1764640800000000000",
+                "agent-settings": "{\"max_memory\":4096}"
+              },
+              "stats": {},
+              "hidden": false,
+              "parent_id": "d1d1d1d1-1111-4222-8333-444444444444",
+              "recur": false,
+              "recur_frequency": "daily",
+              "start_time": 1764640800,
+              "name": "Nightly scan",
+              "description": "Scans the lab every night",
+              "grace_period": 0,
+              "source_id": 1,
+              "template_id": "00000000-0000-0000-0000-000000000000",
+              "hosted_zone_id": "00000000-0000-0000-0000-000000000000",
+              "site_name": "Lab",
+              "agent_name": "lab-explorer"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "canceled task search",
+      "match": {
+        "method": "GET",
+        "path": "/api/v1.0/org/tasks",
+        "query_contains": "status%3Acancel"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": []
+        }
+      ]
+    },
+    {
+      "name": "later activity searches: none",
+      "match": {
+        "method": "GET",
+        "path": "/api/v1.0/org/tasks",
+        "query_contains": "created_at%3A%3E1764640800"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": []
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    },
+    {
+      "name": "stored parameters via the task export",
+      "match": {
+        "method": "GET",
+        "path": "/api/v1.0/export/org/tasks.json"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": [
+            {
+              "id": "f1f1f1f1-1111-4222-8333-444444444444",
+              "params": {
+                "targets": "10.42.0.0/24",
+                "excludes": "",
+                "nameservers": "",
+                "rate": "1000",
+                "max-host-rate": "20",
+                "passes": "3",
+                "max-attempts": "3",
+                "max-sockets": "500",
+                "max-group-size": "4096",
+                "max-ttl": "255",
+                "tos": "0",
+                "tcp-ports": "defaults",
+                "tcp-excludes": "",
+                "screenshots": "true",
+                "probes": "arp,echo,snmp,syn",
+                "snmp-comms": "public,lab-ro",
+                "snmp-v3-username": "",
+                "ldap-password": "",
+                "credentials": "c1c1c1c1-1111-4222-8333-444444444444\tc2c2c2c2-1111-4222-8333-444444444444",
+                "scan-tags": "env=prod",
+                "subnet-ping": "false",
+                "host-ping": "false",
+                "max-data-acquisition-hours": "6",
+                "max-data-acquisition-end-ts": "1764662400",
+                "task_id": "f1f1f1f1-1111-4222-8333-444444444444",
+                "site_id": "77777777-6666-5555-4444-333333333333",
+                "server-time": "1764640800000000000",
+                "agent-settings": "{\"max_memory\":4096}"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "create the rerun",
+      "match": {
+        "method": "PUT",
+        "path": "/api/v1.0/org/sites/77777777-6666-5555-4444-333333333333/scan"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": {
+            "id": "e1e1e1e1-1111-4222-8333-444444444444",
+            "organization_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+            "agent_id": "a0a0a0a0-1111-4222-8333-444444444444",
+            "site_id": "77777777-6666-5555-4444-333333333333",
+            "type": "scan",
+            "status": "new",
+            "name": "Nightly scan",
+            "created_at": 1764727200,
+            "updated_at": 1764727200,
+            "start_time": 1764727500,
+            "recur": false,
+            "recur_frequency": "once",
+            "params": {
+              "targets": "10.42.0.0/24",
+              "excludes": "",
+              "nameservers": "",
+              "rate": "1000",
+              "max-host-rate": "20",
+              "passes": "3",
+              "max-attempts": "3",
+              "max-sockets": "500",
+              "max-group-size": "4096",
+              "max-ttl": "255",
+              "tos": "0",
+              "tcp-ports": "defaults",
+              "tcp-excludes": "",
+              "screenshots": "true",
+              "probes": "arp,echo,snmp,syn",
+              "snmp-comms": "[redacted]",
+              "snmp-v3-username": "[redacted]",
+              "ldap-password": "[redacted]",
+              "scan-tags": "env=prod",
+              "subnet-ping": "false",
+              "host-ping": "false"
+            },
+            "stats": {}
+          }
+        }
+      ],
+      "when_exhausted": "error"
+    },
+    {
+      "name": "apply the remaining parameters and release the hold",
+      "match": {
+        "method": "PATCH",
+        "path": "/api/v1.0/org/tasks/e1e1e1e1-1111-4222-8333-444444444444"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": {
+            "id": "e1e1e1e1-1111-4222-8333-444444444444",
+            "status": "new",
+            "type": "scan"
+          }
+        }
+      ],
+      "when_exhausted": "error"
+    }
+  ],
+  "default_response": {
+    "status": 404,
+    "text": "no fixture route"
+  },
+  "expect": {
+    "asset_count": 0,
+    "request_count": 8,
+    "requests_include": [
+      {
+        "method": "GET",
+        "path": "/api/v1.0/org/tasks",
+        "query_contains": "search=type%3Ascan+recur%3Afalse+updated_at%3A%3C25h+status%3Aerror",
+        "header_contains": "Bearer OT9f8e7d6c5b4a39281706f5e4d3c2b1a0"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1.0/org/tasks",
+        "query_contains": "search=type%3Ascan+recur%3Afalse+updated_at%3A%3C25h+status%3Acancel"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1.0/org/tasks",
+        "query_contains": "parent_id%3Ad1d1d1d1-1111-4222-8333-444444444444+created_at%3A%3E1764640800"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1.0/org/tasks",
+        "query_contains": "description%3Alineage%3Dd1d1d1d1-1111-4222-8333-444444444444+created_at%3A%3E1764640800"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1.0/org/tasks",
+        "query_contains": "site_id%3A77777777-6666-5555-4444-333333333333+name%3A%3D%22Nightly+scan%22+created_at%3A%3E1764640800"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1.0/export/org/tasks.json",
+        "query_contains": "fields=id%2Cparams&search=id%3Af1f1f1f1-1111-4222-8333-444444444444"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v1.0/org/sites/77777777-6666-5555-4444-333333333333/scan",
+        "body_contains": "\"agent\":\"a0a0a0a0-1111-4222-8333-444444444444\""
+      },
+      {
+        "method": "PUT",
+        "body_contains": "\"scan-name\":\"Nightly scan\""
+      },
+      {
+        "method": "PUT",
+        "body_contains": "\"scan-frequency\":\"once\""
+      },
+      {
+        "method": "PUT",
+        "body_contains": "\"targets\":\"10.42.0.0/24\""
+      },
+      {
+        "method": "PUT",
+        "body_contains": "\"probes\":\"arp,echo,snmp,syn\""
+      },
+      {
+        "method": "PUT",
+        "body_contains": "\"scan-tags\":\"env=prod\""
+      },
+      {
+        "method": "PUT",
+        "body_contains": "\"snmp-comms\":\"public,lab-ro\""
+      },
+      {
+        "method": "PUT",
+        "body_contains": "Scans the lab every night\\n\\n[rerun-failed-scans attempt=1 of=f1f1f1f1-1111-4222-8333-444444444444 lineage=d1d1d1d1-1111-4222-8333-444444444444]"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/v1.0/org/tasks/e1e1e1e1-1111-4222-8333-444444444444",
+        "body_contains": "\"credentials\":\"c1c1c1c1-1111-4222-8333-444444444444\\tc2c2c2c2-1111-4222-8333-444444444444\""
+      },
+      {
+        "method": "PATCH",
+        "body_contains": "\"max-data-acquisition-hours\":\"6\""
+      },
+      {
+        "method": "PATCH",
+        "body_contains": "\"start_time\":"
+      }
+    ],
+    "requests_absent": [
+      {
+        "method": "PUT",
+        "body_contains": "max-data-acquisition-end-ts"
+      },
+      {
+        "method": "PUT",
+        "body_contains": "agent-settings"
+      },
+      {
+        "method": "PUT",
+        "body_contains": "server-time"
+      },
+      {
+        "method": "PUT",
+        "body_contains": "task_id"
+      },
+      {
+        "method": "PUT",
+        "body_contains": "[redacted]"
+      },
+      {
+        "method": "PUT",
+        "body_contains": "scan-template"
+      },
+      {
+        "method": "PUT",
+        "body_contains": "hosted-zone-id"
+      },
+      {
+        "method": "PATCH",
+        "body_contains": "[redacted]"
+      },
+      {
+        "method": "PATCH",
+        "body_contains": "\"targets\""
+      },
+      {
+        "method": "POST",
+        "path_contains": "/stop"
+      },
+      {
+        "method": "PATCH",
+        "body_contains": "snmp-comms"
+      },
+      {
+        "method": "PATCH",
+        "body_contains": "ldap-password"
+      }
+    ],
+    "log_contains": [
+      "rerun-failed-scans: 1 failed scan task(s) in the last 25 hour(s) across 1 scan(s)",
+      "rerun-failed-scans: rerunning f1f1f1f1-1111-4222-8333-444444444444 (Nightly scan) (status error, error: explorer disconnected)",
+      "rerun-failed-scans: applied 2 parameter(s) to e1e1e1e1-1111-4222-8333-444444444444 that the scan API does not take directly: credentials, max-data-acquisition-hours",
+      "rerun-failed-scans: created task e1e1e1e1-1111-4222-8333-444444444444 to rerun f1f1f1f1-1111-4222-8333-444444444444 (Nightly scan)",
+      "rerun-failed-scans: created 1 rerun(s) for 1 failed scan(s)"
+    ],
+    "log_absent": [
+      "redacted by the API and could not be recovered",
+      "could not read the stored parameters"
+    ]
+  }
+}

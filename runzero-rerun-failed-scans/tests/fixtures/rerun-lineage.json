@@ -1,0 +1,216 @@
+{
+  "name": "rerun-lineage",
+  "integration": "runzero-rerun-failed-scans",
+  "description": "Yesterday's rerun of a recurring child failed too, and the schedule's own next run has since succeeded. The failed task is a one-off created by this script: no parent_id, but a description marker naming the recurring parent as its lineage. The later-activity check must ask about the PARENT's later children using that lineage (a rerun has no parent of its own), find the processed child, and create nothing. Without that, every failed rerun would be rerun again the morning after the schedule had already recovered.",
+  "kwargs": {
+    "url": "$BASE",
+    "org_api_token": "OT9f8e7d6c5b4a39281706f5e4d3c2b1a0"
+  },
+  "routes": [
+    {
+      "name": "failed task search",
+      "match": {
+        "method": "GET",
+        "path": "/api/v1.0/org/tasks",
+        "query_contains": "status%3Aerror"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": [
+            {
+              "id": "f7f7f7f7-1111-4222-8333-444444444444",
+              "organization_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+              "agent_id": "a0a0a0a0-1111-4222-8333-444444444444",
+              "explorer_group_id": null,
+              "site_id": "77777777-6666-5555-4444-333333333333",
+              "created_at": 1764645000,
+              "created_by": "jamie@example.com",
+              "updated_at": 1764645300,
+              "type": "scan",
+              "status": "error",
+              "error": "explorer disconnected",
+              "params": {
+                "targets": "10.42.0.0/24",
+                "excludes": "",
+                "nameservers": "",
+                "rate": "1000",
+                "max-host-rate": "20",
+                "passes": "3",
+                "max-attempts": "3",
+                "max-sockets": "500",
+                "max-group-size": "4096",
+                "max-ttl": "255",
+                "tos": "0",
+                "tcp-ports": "defaults",
+                "tcp-excludes": "",
+                "screenshots": "true",
+                "probes": "arp,echo,snmp,syn",
+                "snmp-comms": "[redacted]",
+                "credentials": "[redacted]",
+                "scan-tags": "env=prod",
+                "subnet-ping": "false",
+                "host-ping": "false",
+                "max-data-acquisition-hours": "6",
+                "max-data-acquisition-end-ts": "1764662400",
+                "task_id": "f7f7f7f7-1111-4222-8333-444444444444",
+                "site_id": "77777777-6666-5555-4444-333333333333",
+                "server-time": "1764640800000000000",
+                "agent-settings": "{\"max_memory\":4096}"
+              },
+              "stats": {},
+              "hidden": false,
+              "parent_id": "00000000-0000-0000-0000-000000000000",
+              "recur": false,
+              "recur_frequency": "once",
+              "start_time": 1764645000,
+              "name": "Nightly scan",
+              "description": "Scans the lab every night\n\n[rerun-failed-scans attempt=1 of=f1f1f1f1-1111-4222-8333-444444444444 lineage=d1d1d1d1-1111-4222-8333-444444444444]",
+              "grace_period": 0,
+              "source_id": 1,
+              "template_id": "00000000-0000-0000-0000-000000000000",
+              "hosted_zone_id": "00000000-0000-0000-0000-000000000000",
+              "site_name": "Lab",
+              "agent_name": "lab-explorer"
+            }
+          ]
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    },
+    {
+      "name": "canceled task search",
+      "match": {
+        "method": "GET",
+        "path": "/api/v1.0/org/tasks",
+        "query_contains": "status%3Acancel"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": []
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    },
+    {
+      "name": "parent's later children: processed",
+      "match": {
+        "method": "GET",
+        "path": "/api/v1.0/org/tasks",
+        "query_contains": "parent_id%3Ad1d1d1d1-1111-4222-8333-444444444444"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": [
+            {
+              "id": "e1e1e1e1-aaaa-4222-8333-444444444444",
+              "organization_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+              "agent_id": "a0a0a0a0-1111-4222-8333-444444444444",
+              "explorer_group_id": null,
+              "site_id": "77777777-6666-5555-4444-333333333333",
+              "created_at": 1764727200,
+              "created_by": "jamie@example.com",
+              "updated_at": 1764727500,
+              "type": "scan",
+              "status": "processed",
+              "error": "",
+              "params": {
+                "targets": "10.42.0.0/24",
+                "excludes": "",
+                "nameservers": "",
+                "rate": "1000",
+                "max-host-rate": "20",
+                "passes": "3",
+                "max-attempts": "3",
+                "max-sockets": "500",
+                "max-group-size": "4096",
+                "max-ttl": "255",
+                "tos": "0",
+                "tcp-ports": "defaults",
+                "tcp-excludes": "",
+                "screenshots": "true",
+                "probes": "arp,echo,snmp,syn",
+                "snmp-comms": "[redacted]",
+                "credentials": "[redacted]",
+                "scan-tags": "env=prod",
+                "subnet-ping": "false",
+                "host-ping": "false",
+                "max-data-acquisition-hours": "6",
+                "max-data-acquisition-end-ts": "1764662400",
+                "task_id": "e1e1e1e1-aaaa-4222-8333-444444444444",
+                "site_id": "77777777-6666-5555-4444-333333333333",
+                "server-time": "1764640800000000000",
+                "agent-settings": "{\"max_memory\":4096}"
+              },
+              "stats": {},
+              "hidden": false,
+              "parent_id": "d1d1d1d1-1111-4222-8333-444444444444",
+              "recur": false,
+              "recur_frequency": "once",
+              "start_time": 1764727200,
+              "name": "Nightly scan",
+              "description": "",
+              "grace_period": 0,
+              "source_id": 1,
+              "template_id": "00000000-0000-0000-0000-000000000000",
+              "hosted_zone_id": "00000000-0000-0000-0000-000000000000",
+              "site_name": "Lab",
+              "agent_name": "lab-explorer"
+            }
+          ]
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    },
+    {
+      "name": "other later-activity searches: nothing",
+      "match": {
+        "method": "GET",
+        "path": "/api/v1.0/org/tasks",
+        "query_contains": "created_at%3A%3E"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": []
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    }
+  ],
+  "default_response": {
+    "status": 404,
+    "text": "no fixture route"
+  },
+  "expect": {
+    "asset_count": 0,
+    "requests_include": [
+      {
+        "method": "GET",
+        "query_contains": "parent_id%3Ad1d1d1d1-1111-4222-8333-444444444444+created_at%3A%3E1764645000"
+      },
+      {
+        "method": "GET",
+        "query_contains": "description%3Alineage%3Dd1d1d1d1-1111-4222-8333-444444444444+created_at%3A%3E1764645000"
+      }
+    ],
+    "requests_absent": [
+      {
+        "method": "PUT"
+      },
+      {
+        "method": "PATCH"
+      },
+      {
+        "method": "GET",
+        "query_contains": "parent_id%3Af7f7f7f7-1111-4222-8333-444444444444"
+      }
+    ],
+    "log_contains": [
+      "rerun-failed-scans: not rerunning f7f7f7f7-1111-4222-8333-444444444444 (Nightly scan): the same scan completed successfully since, as task e1e1e1e1-aaaa-4222-8333-444444444444 (Nightly scan)",
+      "rerun-failed-scans: created 0 rerun(s) for 1 failed scan(s)"
+    ]
+  }
+}
