@@ -6,19 +6,42 @@
 
 WHAT IT DOES
 ------------
-Automatically copies external scan task data from ONE organisation in a runZero
-SaaS console into ONE organisation (and site) on a self hosted runZero console.
+Automatically copies task data from ONE organisation in a runZero SaaS console
+into ONE organisation (and site) on a self hosted runZero console.
 
 On each run it:
-  1. Connects to the SaaS (source) org and lists processed scan tasks.
-  2. Keeps only the scans whose data landed in the last HOURS_BACK hours (24h).
-  3. Downloads the gzipped scan data for each of those tasks.
-  4. Imports each file into the chosen site on the self-hosted (target) org,
+  1. Connects to the SaaS (source) org and lists processed scan tasks and,
+     when SYNC_CONNECTOR_TASKS is on, processed integration tasks too: custom
+     integrations such as Illumio Core, and built-in connectors such as
+     CrowdStrike or Intune, whether they ran in the cloud or on an Explorer.
+  2. Keeps only the tasks whose data landed in the last HOURS_BACK hours (24h).
+  3. Downloads the gzipped task data for each of those tasks.
+  4. For custom integration tasks, re-stamps the data with the matching custom
+     integration on the self-hosted console (see CUSTOM INTEGRATIONS below).
+  5. Imports each file into the chosen site on the self-hosted (target) org,
      where runZero re-processes it into the inventory.
 
 The SOURCE org is never modified - every call against the SaaS console is a
 read only GET. Tasks already synced are remembered in a small state file so
-re runs (e.g. a daily cron job) never import the same scan twice.
+re runs (e.g. a daily cron job) never import the same task twice.
+
+CUSTOM INTEGRATIONS
+-------------------
+Custom integration data carries the UUID of the custom integration that
+produced it, and a console quietly ignores custom integration data whose UUID
+it does not know. UUIDs are generated per console, so the SaaS UUID never
+exists on the self-hosted console. To sync a custom integration:
+  1. On the self-hosted console create a custom integration with the SAME NAME
+     as the SaaS one (Custom Integrations -> New). It needs no script or
+     schedule; it only has to exist so the imported data has an owner, and it
+     must be visible to the target organisation.
+  2. The script matches SaaS and self-hosted integrations by name. If the
+     names differ, add an entry to CUSTOM_INTEGRATION_MAP.
+  3. Tasks whose integration cannot be matched are reported and skipped (not
+     marked as synced), so they are picked up on the next run once the
+     integration exists.
+Built-in integrations (CrowdStrike, Intune, ...) need no mapping: their data
+is imported as-is.
 
 This script is designed to run unattended. Everything it does is written to
 both the console and a rotating friendly log file with full error tracebacks.
@@ -40,10 +63,15 @@ both the console and a rotating friendly log file with full error tracebacks.
   3. Set TARGET_SITE_NAME (or TARGET_SITE_ID) to the site on the self-hosted
      console where the imported data should land.
 
-  4. (Recommended) Run once with DRY_RUN = True to preview what would sync,
-     then set DRY_RUN = False to perform the import.
+  4. If the SaaS org runs custom integrations (e.g. Illumio Core), create a
+     custom integration with the same name on the self-hosted console, or map
+     the names in CUSTOM_INTEGRATION_MAP. See CUSTOM INTEGRATIONS above. Set
+     SYNC_CONNECTOR_TASKS = False to sync scan tasks only, as before.
 
-  5. Schedule it (cron / Task Scheduler / systemd timer). Run it MORE often
+  5. (Recommended) Run once with DRY_RUN = True to preview what would sync and
+     how each custom integration maps, then set DRY_RUN = False to import.
+
+  6. Schedule it (cron / Task Scheduler / systemd timer). Run it MORE often
      than HOURS_BACK (e.g. hourly with a 24h window) so a missed run does not
      leave a gap; the state file means overlapping windows are safe and never
      double-import.
@@ -52,11 +80,14 @@ Requires:  Python 3.8+ and the `requests` library  (pip install requests)
 ================================================================================
 """
 
+import gzip
+import io
 import json
 import logging
 import os
 import sys
 import time
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse
@@ -83,10 +114,17 @@ TARGET_SITE_ID   = ""                                           # optional: exac
 # --- Sync window & behaviour -------------------------------------------------
 HOURS_BACK      = 24            # only sync scans from this many hours back
 TIME_FIELD      = "created_at"  # task timestamp used for the window: "created_at" (scan start) or "updated_at" (processed)
-TASK_SEARCH     = "type:scan"   # which source tasks to consider (external scans are scan tasks)
+TASK_SEARCH     = "type:scan"   # which source scan tasks to consider (external scans are scan tasks)
 ONLY_PROCESSED  = True          # only sync tasks whose data has finished processing (importable)
 DRY_RUN         = False         # True = list what would sync, import nothing
 VERIFY_TLS      = True          # set False ONLY if the self-hosted console uses a self-signed certificate
+
+# --- Integration (connector) tasks ------------------------------------------
+SYNC_CONNECTOR_TASKS  = True               # also sync integration tasks (custom integrations, CrowdStrike, Intune, ...)
+CONNECTOR_TASK_SEARCH = "type:connector"   # which integration tasks to consider. "type:connector source:custom" = custom integrations only
+CUSTOM_INTEGRATION_MAP: Dict[str, str] = {}  # SaaS -> self-hosted custom integration overrides, only needed when the names
+                                             # differ. Keys and values may be names or UUIDs, e.g.
+                                             # {"Illumio Core": "Illumio Core (self-hosted)"}
 
 # --- State / output ----------------------------------------------------------
 USE_STATE_FILE  = True                                  # remember synced task IDs to avoid duplicates on re-runs
@@ -107,7 +145,18 @@ TARGET_TOKEN    = os.environ.get("RUNZERO_TARGET_TOKEN", TARGET_TOKEN)
 
 TIMEOUT_SECONDS = 180
 MAX_RETRIES     = 6
-USER_AGENT      = "runzero-saas-to-selfhosted-sync/1.0"
+USER_AGENT      = "runzero-saas-to-selfhosted-sync/1.1"
+
+# How runZero tags custom integration data. The console reads the integration
+# UUID from these task/config params and from "_custom-integration-id" on each
+# result record; "custom" and "custom-integration" are the probe names it files
+# under the custom integration processor.
+CUSTOM_SOURCE_ID              = -1
+CUSTOM_INTEGRATION_PARAM_KEYS = ("custom-integration-id", "_custom-integration-id")
+CUSTOM_INTEGRATION_INFO_KEY   = "_custom-integration-id"
+CUSTOM_RESULT_PROBES          = ("custom", "custom-integration")
+NIL_UUID                      = "00000000-0000-0000-0000-000000000000"
+GZIP_MAGIC                    = b"\x1f\x8b"
 
 log = logging.getLogger("saas_sync")
 
@@ -116,6 +165,8 @@ def setup_logging() -> None:
     """Configure logging to both the console and the log file."""
     level = getattr(logging, str(LOG_LEVEL).upper(), logging.INFO)
     log.setLevel(level)
+    for handler in log.handlers[:]:
+        handler.close()
     log.handlers.clear()
 
     fmt = logging.Formatter(
@@ -259,6 +310,10 @@ def validate_config() -> bool:
         err("HOURS_BACK must be greater than 0.")
     if TIME_FIELD not in ("created_at", "updated_at"):
         err("TIME_FIELD must be either 'created_at' or 'updated_at'.")
+    if not isinstance(CUSTOM_INTEGRATION_MAP, dict) or not all(
+            isinstance(k, str) and isinstance(v, str) and k.strip() and v.strip()
+            for k, v in CUSTOM_INTEGRATION_MAP.items()):
+        err("CUSTOM_INTEGRATION_MAP must be a dict of non-empty strings, e.g. {\"SaaS name\": \"self-hosted name\"}.")
 
     return ok
 
@@ -307,24 +362,33 @@ def resolve_target_site(session: requests.Session, base_url: str, org_id: str) -
     )
 
 
-def fetch_recent_scan_tasks(session: requests.Session, base_url: str, org_id: str) -> List[Dict]:
-    """Return processed source scan tasks whose TIME_FIELD falls within the
-    last HOURS_BACK hours, most recent first."""
-    params: Dict[str, str] = {"search": TASK_SEARCH}
-    if ONLY_PROCESSED:
-        params["status"] = "processed"
-    if org_id:
-        params["_oid"] = org_id
+def fetch_recent_tasks(session: requests.Session, base_url: str, org_id: str) -> List[Dict]:
+    """Return processed source tasks whose TIME_FIELD falls within the last
+    HOURS_BACK hours, most recent first.
 
-    resp = request_with_retries(session, "GET", f"{base_url}/org/tasks", params=params)
-    resp.raise_for_status()
-    tasks = as_list(resp.json())
+    Scan tasks and integration tasks are listed with separate searches because
+    the console's "type:scan" search deliberately excludes integration tasks
+    that ran on an Explorer, while "type:connector" covers integration tasks
+    wherever they ran."""
+    searches = [TASK_SEARCH]
+    if SYNC_CONNECTOR_TASKS and CONNECTOR_TASK_SEARCH:
+        searches.append(CONNECTOR_TASK_SEARCH)
+
+    seen = set()
+    tasks: List[Dict] = []
+    for search in searches:
+        for task in list_tasks(session, base_url, org_id, search):
+            tid = str(task.get("id") or "")
+            if not tid or tid in seen:
+                continue
+            seen.add(tid)
+            tasks.append(task)
 
     cutoff = (datetime.now(tz=timezone.utc) - timedelta(hours=HOURS_BACK)).timestamp()
 
     recent: List[Dict] = []
     for task in tasks:
-        # A recurring scan's parent definition has no importable data - skip it.
+        # A recurring task's parent definition has no importable data - skip it.
         if task.get("recur") and not task.get("parent_id"):
             continue
         stamp = to_epoch(task.get(TIME_FIELD)) or to_epoch(task.get("updated_at")) or to_epoch(task.get("created_at"))
@@ -334,6 +398,226 @@ def fetch_recent_scan_tasks(session: requests.Session, base_url: str, org_id: st
 
     recent.sort(key=lambda t: to_epoch(t.get(TIME_FIELD)) or 0.0, reverse=True)
     return recent
+
+
+def list_tasks(session: requests.Session, base_url: str, org_id: str, search: str) -> List[Dict]:
+    """GET /org/tasks for one search expression."""
+    params: Dict[str, str] = {"search": search}
+    if ONLY_PROCESSED:
+        params["status"] = "processed"
+    if org_id:
+        params["_oid"] = org_id
+
+    resp = request_with_retries(session, "GET", f"{base_url}/org/tasks", params=params)
+    resp.raise_for_status()
+    return as_list(resp.json())
+
+
+def normalise_uuid(value) -> str:
+    """Return the canonical lower-case form of a UUID, or "" if value is not a
+    real (non-nil) UUID."""
+    try:
+        text = str(uuid.UUID(str(value)))
+    except (ValueError, TypeError, AttributeError):
+        return ""
+    return "" if text == NIL_UUID else text
+
+
+def task_params(task: Dict) -> Dict:
+    params = task.get("params")
+    return params if isinstance(params, dict) else {}
+
+
+def is_connector_task(task: Dict) -> bool:
+    """True for integration tasks, whether run from the cloud (type connector)
+    or on an Explorer (type scan with the connector-explorer-mode flag)."""
+    if task.get("type") == "connector":
+        return True
+    return str(task_params(task).get("connector-explorer-mode", "")).lower() == "true"
+
+
+def is_custom_integration_task(task: Dict) -> bool:
+    try:
+        if int(task.get("source_id")) == CUSTOM_SOURCE_ID:
+            return True
+    except (TypeError, ValueError):
+        pass
+    return bool(task_custom_integration_id(task))
+
+
+def task_custom_integration_id(task: Dict) -> str:
+    """Return the custom integration UUID a task ran with, or "" if unknown.
+    The console stores it in the task column for API uploads and in the task
+    params for scripted integration tasks, so both are checked."""
+    cid = normalise_uuid(task.get("custom_integration_id"))
+    if cid:
+        return cid
+    params = task_params(task)
+    for key in CUSTOM_INTEGRATION_PARAM_KEYS:
+        cid = normalise_uuid(params.get(key))
+        if cid:
+            return cid
+    return ""
+
+
+def task_kind(task: Dict) -> str:
+    """Short label for the task table: scan, connector or custom."""
+    if is_custom_integration_task(task):
+        return "custom"
+    if is_connector_task(task):
+        return "connector"
+    return str(task.get("type") or "?")
+
+
+def fetch_custom_integrations(session: requests.Session, base_url: str, org_id: str, label: str) -> Optional[Dict[str, str]]:
+    """Return {uuid: name} for the custom integrations visible to the org, or
+    None when the console cannot list them (no entitlement, older version)."""
+    params = {"_oid": org_id} if org_id else None
+    try:
+        resp = request_with_retries(session, "GET", f"{base_url}/org/custom-integrations", params=params)
+    except requests.RequestException as exc:
+        log.warning("  %-12s could not list custom integrations (%s).", label + ":", exc)
+        return None
+    if resp.status_code != 200:
+        log.warning("  %-12s could not list custom integrations (HTTP %d). Custom integration tasks "
+                    "can only be synced via UUID entries in CUSTOM_INTEGRATION_MAP.", label + ":", resp.status_code)
+        return None
+
+    integrations: Dict[str, str] = {}
+    for item in as_list(resp.json()):
+        if not isinstance(item, dict):
+            continue
+        cid = normalise_uuid(item.get("id"))
+        if cid:
+            integrations[cid] = str(item.get("name") or "")
+    log.info("  %-12s %d custom integration(s) visible", label + ":", len(integrations))
+    return integrations
+
+
+class IntegrationMapper:
+    """Resolves the SaaS custom integration behind a task to the equivalent
+    custom integration on the self-hosted console, by explicit override first
+    and then by name."""
+
+    def __init__(self, source: Optional[Dict[str, str]], target: Optional[Dict[str, str]]):
+        self.source = source or {}
+        self.target = target or {}
+        self.target_by_name = {name.strip().lower(): cid for cid, name in self.target.items() if name.strip()}
+        self.overrides = {str(k).strip().lower(): str(v).strip() for k, v in (CUSTOM_INTEGRATION_MAP or {}).items()}
+
+    def source_name(self, source_id: str) -> str:
+        return self.source.get(source_id, "")
+
+    def describe(self, source_id: str) -> str:
+        name = self.source_name(source_id)
+        return f"'{name}' ({source_id[:8]})" if name else source_id
+
+    def _target_from_reference(self, ref: str) -> str:
+        """A map value may be a self-hosted UUID or a self-hosted integration name."""
+        return normalise_uuid(ref) or self.target_by_name.get(ref.strip().lower(), "")
+
+    def resolve(self, source_id: str) -> Tuple[str, str]:
+        """Return (target_uuid, reason). target_uuid is "" when unresolved and
+        reason then explains what is missing."""
+        name = self.source_name(source_id).strip()
+        for key in (source_id, name.lower()):
+            if key and key in self.overrides:
+                target = self._target_from_reference(self.overrides[key])
+                if target:
+                    return target, "mapped via CUSTOM_INTEGRATION_MAP"
+                return "", (f"CUSTOM_INTEGRATION_MAP points '{key}' at '{self.overrides[key]}', "
+                            f"which is not a custom integration on the self-hosted console")
+        if not name:
+            return "", ("the SaaS console did not reveal which custom integration produced it; "
+                        "add a UUID -> UUID entry to CUSTOM_INTEGRATION_MAP")
+        target = self.target_by_name.get(name.lower(), "")
+        if target:
+            return target, f"matched self-hosted integration by name '{name}'"
+        return "", (f"no custom integration named '{name}' on the self-hosted console; "
+                    f"create one with that name or add it to CUSTOM_INTEGRATION_MAP")
+
+
+def open_task_data(data: bytes):
+    """Return a binary line reader over task data, transparently handling
+    gzip (the normal case) and plain JSONL."""
+    if data[:2] == GZIP_MAGIC:
+        return gzip.GzipFile(fileobj=io.BytesIO(data), mode="rb")
+    return io.BytesIO(data)
+
+
+def peek_custom_integration_id(data: bytes) -> str:
+    """Read the leading config record of task data to find the custom
+    integration UUID it was produced with. Used when the task listing did not
+    carry it."""
+    with open_task_data(data) as reader:
+        for raw in reader:
+            line = raw.strip()
+            if not line:
+                continue
+            try:
+                record = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(record, dict):
+                continue
+            if record.get("type") == "config":
+                params = record.get("params") if isinstance(record.get("params"), dict) else {}
+                for key in CUSTOM_INTEGRATION_PARAM_KEYS:
+                    cid = normalise_uuid(params.get(key))
+                    if cid:
+                        return cid
+                return ""
+            if record.get("type") == "result":
+                return normalise_uuid((record.get("info") or {}).get(CUSTOM_INTEGRATION_INFO_KEY))
+    return ""
+
+
+def restamp_custom_integration(data: bytes, source_id: str, target_id: str) -> Tuple[bytes, int]:
+    """Rewrite the custom integration UUID inside task data so the self-hosted
+    console attributes the records to its own integration.
+
+    The console takes the UUID from the config record's params or from each
+    result's _custom-integration-id, and drops records whose UUID it does not
+    recognise. Every result is stamped, not just the config record, because
+    large imports are processed in batches before the config params are
+    applied to the task. Returns the new gzip bytes and the number of records
+    stamped."""
+    out = io.BytesIO()
+    stamped = 0
+    with open_task_data(data) as reader, gzip.GzipFile(fileobj=out, mode="wb", compresslevel=6) as writer:
+        for raw in reader:
+            line = raw.strip()
+            if not line:
+                continue
+            try:
+                record = json.loads(line)
+            except ValueError:
+                record = None
+            if not isinstance(record, dict):
+                writer.write(line + b"\n")
+                continue
+
+            rtype = record.get("type")
+            if rtype == "config":
+                params = record.get("params")
+                if not isinstance(params, dict):
+                    params = {}
+                    record["params"] = params
+                for key in CUSTOM_INTEGRATION_PARAM_KEYS:
+                    params[key] = target_id
+                stamped += 1
+            elif rtype == "result":
+                info = record.get("info")
+                if not isinstance(info, dict):
+                    info = {}
+                current = normalise_uuid(info.get(CUSTOM_INTEGRATION_INFO_KEY))
+                if current == source_id or (not current and record.get("probe") in CUSTOM_RESULT_PROBES):
+                    info[CUSTOM_INTEGRATION_INFO_KEY] = target_id
+                    record["info"] = info
+                    stamped += 1
+
+            writer.write(json.dumps(record, separators=(",", ":"), ensure_ascii=False).encode("utf-8") + b"\n")
+    return out.getvalue(), stamped
 
 
 def download_scan_data(session: requests.Session, base_url: str, task_id: str, org_id: str) -> Tuple[bytes, str]:
@@ -454,17 +738,22 @@ def save_state(synced: Dict[str, Dict]) -> None:
 
 
 
-def log_task_table(tasks: List[Dict]) -> None:
+def log_task_table(tasks: List[Dict], mapper: Optional["IntegrationMapper"] = None) -> None:
     """Write a compact table of the tasks about to be synced into the log."""
-    log.info("  %-3s  %-30s  %-22s  %-17s  %-8s", "#", "Task name", "Site", "Scan time", "Task ID")
-    log.info("  %s", "-" * 88)
+    log.info("  %-3s  %-30s  %-20s  %-22s  %-20s  %-8s", "#", "Task name", "Type", "Site", "Scan time", "Task ID")
+    log.info("  %s", "-" * 113)
     for i, task in enumerate(tasks, 1):
         name = str(task.get("name") or "(unnamed)")[:30]
+        kind = task_kind(task)
+        if kind == "custom" and mapper is not None:
+            source_name = mapper.source_name(task_custom_integration_id(task))
+            if source_name:
+                kind = f"custom:{source_name}"
         site = str(task.get("site_name") or task.get("site_id") or "(unknown)")[:22]
         when = format_timestamp(task.get(TIME_FIELD) or task.get("created_at"))
         tid = str(task.get("id") or "")[:8]
-        log.info("  %-3d  %-30s  %-22s  %-17s  %-8s", i, name, site, when, tid)
-    log.info("  %s", "-" * 88)
+        log.info("  %-3d  %-30s  %-20s  %-22s  %-20s  %-8s", i, name, kind[:20], site, when, tid)
+    log.info("  %s", "-" * 113)
 
 
 
@@ -472,7 +761,7 @@ def main() -> int:
     setup_logging()
 
     log.info("=" * 78)
-    log.info("runZero SaaS -> Self-Hosted scan data sync starting")
+    log.info("runZero SaaS -> Self-Hosted task data sync starting")
     log.info("=" * 78)
 
     if not validate_config():
@@ -483,6 +772,8 @@ def main() -> int:
     log.info("Target (self)   : %s", TARGET_BASE_URL)
     log.info("Import into site: %s", TARGET_SITE_ID or TARGET_SITE_NAME)
     log.info("Window          : last %d hour(s) by %s", HOURS_BACK, TIME_FIELD)
+    log.info("Task searches   : %s", " | ".join(
+        [TASK_SEARCH] + ([CONNECTOR_TASK_SEARCH] if SYNC_CONNECTOR_TASKS and CONNECTOR_TASK_SEARCH else [])))
     log.info("Mode            : %s", "DRY RUN (no import)" if DRY_RUN else "LIVE")
     if not VERIFY_TLS:
         log.warning("TLS verification is DISABLED (VERIFY_TLS = False).")
@@ -507,18 +798,26 @@ def main() -> int:
         log.error("Could not resolve the target site: %s", exc)
         return 1
 
-    log.info("Fetching processed scan tasks from the SaaS source org...")
+    mapper = IntegrationMapper(None, None)
+    if SYNC_CONNECTOR_TASKS:
+        log.info("Listing custom integrations on both consoles...")
+        mapper = IntegrationMapper(
+            fetch_custom_integrations(source, SOURCE_BASE_URL, SOURCE_ORG_ID, "SaaS source"),
+            fetch_custom_integrations(target, TARGET_BASE_URL, TARGET_ORG_ID, "Self-hosted"),
+        )
+
+    log.info("Fetching processed tasks from the SaaS source org...")
     try:
-        tasks = fetch_recent_scan_tasks(source, SOURCE_BASE_URL, SOURCE_ORG_ID)
+        tasks = fetch_recent_tasks(source, SOURCE_BASE_URL, SOURCE_ORG_ID)
     except Exception as exc:
-        log.error("Failed to list source scan tasks: %s", exc)
+        log.error("Failed to list source tasks: %s", exc)
         log.debug("Task listing failure detail", exc_info=True)
         return 1
 
     if not tasks:
-        log.info("No scan tasks found in the last %d hour(s). Nothing to do.", HOURS_BACK)
+        log.info("No tasks found in the last %d hour(s). Nothing to do.", HOURS_BACK)
         return 0
-    log.info("Found %d scan task(s) within the window.", len(tasks))
+    log.info("Found %d task(s) within the window.", len(tasks))
 
     synced = load_state()
     pending = [t for t in tasks if str(t.get("id")) not in synced]
@@ -530,9 +829,20 @@ def main() -> int:
         return 0
 
     log.info("%d task(s) to sync:", len(pending))
-    log_task_table(pending)
+    log_task_table(pending, mapper)
 
     if DRY_RUN:
+        for task in pending:
+            if not is_custom_integration_task(task):
+                continue
+            saas_cid = task_custom_integration_id(task)
+            target_cid, reason = mapper.resolve(saas_cid) if saas_cid else ("", "integration UUID only available in the task data")
+            if target_cid:
+                log.info("  '%s': custom integration %s -> self-hosted %s (%s)",
+                         task.get("name"), mapper.describe(saas_cid), target_cid[:8], reason)
+            else:
+                log.warning("  '%s': custom integration %s would be SKIPPED: %s",
+                            task.get("name"), mapper.describe(saas_cid) if saas_cid else "(unknown)", reason)
         log.info("DRY RUN - no data was imported. Set DRY_RUN = False to perform the sync.")
         return 0
 
@@ -544,12 +854,33 @@ def main() -> int:
         task_id = str(task.get("id") or "")
         task_name = task.get("name") or "(unnamed)"
         description = task.get("description") or ""
-        log.info("[%d/%d] '%s' (id %s)", i, total, task_name, task_id[:8])
+        log.info("[%d/%d] '%s' (%s, id %s)", i, total, task_name, task_kind(task), task_id[:8])
 
         try:
-            log.info("  Downloading scan data from SaaS...")
+            custom = is_custom_integration_task(task)
+            saas_cid = task_custom_integration_id(task) if custom else ""
+            target_cid = ""
+            if custom and saas_cid:
+                # Resolve before downloading so an unmapped integration costs nothing.
+                target_cid, reason = mapper.resolve(saas_cid)
+                if not target_cid:
+                    raise ValueError(f"custom integration {mapper.describe(saas_cid)} cannot be imported: {reason}")
+
+            log.info("  Downloading task data from SaaS...")
             data, filename = download_scan_data(source, SOURCE_BASE_URL, task_id, SOURCE_ORG_ID)
             log.info("  Downloaded %.1f KB (%s)", len(data) / 1024, filename)
+
+            if custom:
+                if not saas_cid:
+                    saas_cid = peek_custom_integration_id(data)
+                    if not saas_cid:
+                        raise ValueError("custom integration task data carries no integration UUID; cannot re-stamp it")
+                    target_cid, reason = mapper.resolve(saas_cid)
+                    if not target_cid:
+                        raise ValueError(f"custom integration {mapper.describe(saas_cid)} cannot be imported: {reason}")
+                data, stamped = restamp_custom_integration(data, saas_cid, target_cid)
+                log.info("  Re-stamped %d record(s) from custom integration %s to self-hosted %s (%s)",
+                         stamped, mapper.describe(saas_cid), target_cid[:8], reason)
 
             if SAVE_SCAN_FILES:
                 try:
@@ -568,9 +899,12 @@ def main() -> int:
                 succeeded += 1
                 synced[task_id] = {
                     "name": task_name,
+                    "kind": task_kind(task),
                     "synced_at": datetime.now(tz=timezone.utc).isoformat(),
                     "source_time": format_timestamp(task.get(TIME_FIELD) or task.get("created_at")),
                 }
+                if target_cid:
+                    synced[task_id]["custom_integration"] = {"source": saas_cid, "target": target_cid}
                 save_state(synced)  # persist after each success so a crash can't lose progress
                 log.info("  OK - imported (HTTP %d)", resp.status_code)
             else:

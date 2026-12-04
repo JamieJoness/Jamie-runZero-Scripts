@@ -1,0 +1,13 @@
+# Runtime output - the state file and log name customer tasks, and
+# scan_downloads/ holds raw task data when SAVE_SCAN_FILES is on
+saas_to_selfhosted_sync_state.json
+saas_to_selfhosted_sync.log*
+scan_downloads/
+
+# Local secrets
+.env
+
+# Python / OS noise
+__pycache__/
+*.pyc
+.DS_Store
