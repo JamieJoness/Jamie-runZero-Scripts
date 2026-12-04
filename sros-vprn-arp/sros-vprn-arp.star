@@ -1,5 +1,4 @@
 # This is a runZero Custom Integration, please see https://github.com/runZeroInc/runzero-custom-integrations for details.
-# This script was generated with AI.
 
 CONFIG = {
     "id": "runzero-sros-vprn-arp",
