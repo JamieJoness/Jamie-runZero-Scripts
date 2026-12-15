@@ -144,7 +144,8 @@ proceeding. Do not create duplicate schedules.
 
 Use the same CSV. The verified pilot is skipped. Only `READY` rows are included
 in the confirmation count. If a move cannot be verified, the script stops before
-submitting the next one.
+submitting the next one. A later `--apply` also stops if any selected Explorer
+has an unresolved entry in the journal.
 
 ```sh
 python3 migrate_explorers_to_dedicated.py --csv "$HOME/returning-explorers.csv" --target-parent "Division West" --apply
@@ -160,7 +161,27 @@ Confirm every selected row is `VERIFIED`. Check the next scheduled runs in SaaS.
 For the next US account, switch the source key, CSV and `--target-parent`.
 Revoke any temporary migration keys when you finish.
 
-## If a move is interrupted
+## If a move times out or is interrupted
+
+A timeout stops the script's wait, not the update queued on US SaaS. **Do not
+resubmit the request.** Use the original CSV, parent and Explorer ID to check
+just that Explorer without moving any others:
+
+```sh
+python3 migrate_explorers_to_dedicated.py --csv "$HOME/returning-explorers.csv" --target-parent "Division West" --only EXPLORER_UUID --verify --save-report
+```
+
+For `PENDING` rows, compare the request time with the US and dedicated connection
+states, last check-ins and last log uploads, where available. All times are UTC.
+If the Explorer is still online on US SaaS, open its details there and select
+**Manage > Download logs**. The first download can be an older archive. Check the
+last-saved time and download again once it advances. Convert the request time to
+the log's time zone before looking for an update, download error or restart.
+Do not share raw logs or update URLs; they may contain enrolment tokens.
+
+If the logs are stale or the move remains unresolved, give runZero Support the
+organisation and Explorer IDs and the UTC request time. Ask them to check the US
+hub's update dispatch and the Explorer's reply before resuming the batch.
 
 Keep the same state directory and use one operator and one machine throughout.
 The default is `~/.runzero/explorer-reassignment`. To change it, supply
@@ -173,9 +194,8 @@ The default is `~/.runzero/explorer-reassignment`. To change it, supply
   verification results. With `--target-parent`, filenames include the parent
   UUID so each branch has its own reports. A repeat run replaces the previous
   report for that host, branch and mode. Keep the CSV, journal and reports private.
-- After a timeout, run `--verify` again. Check the Explorer's connectivity and
-  both console records. If a request remains unresolved, contact runZero Support
-  with the organisation and Explorer IDs, not your API keys.
+- A dropped TLS connection (`SSLEOFError`) during a read gets bounded retries.
+  Certificate validation stays enabled and reassignment requests are never retried.
 
 Exit codes: `0` all rows ready or verified in preview, or all verified on apply
 or verification; `1` blocked, incomplete or unconfirmed; `2` invalid input or

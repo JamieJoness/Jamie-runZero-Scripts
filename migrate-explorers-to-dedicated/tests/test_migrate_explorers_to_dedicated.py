@@ -4,14 +4,15 @@ import csv
 import io
 import json
 import os
+import ssl
 import sys
 import tempfile
 import unittest
 import uuid
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
-from unittest.mock import patch
-from urllib.error import HTTPError
+from unittest.mock import Mock, patch
+from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -285,11 +286,52 @@ class ExplorerTests(unittest.TestCase):
     def test_accepted_is_not_verified_and_failure_stops_batch(self):
         self.write_csv([1, 2])
         self.never_connect = True
+        self.explorers[migration.US, uid(1)].update(last_checkin=1700000000, last_log_upload=1700000060)
         with patch.object(migration.time, "monotonic", side_effect=[0, 301]):
             self.invoke("--apply", confirm=[f"MOVE 2 TO {HOST}"], code=1)
         self.assertEqual(self.moves, [uid(1)])
-        self.assertIn("UNVERIFIED", self.output.getvalue())
-        self.invoke("--verify", code=1)
+        report = json.loads((self.state / f"{HOST}-apply.json").read_text())
+        first = report["explorers"][0]
+        self.assertEqual(first["status"], "UNVERIFIED")
+        self.assertIn("US: online", first["reason"])
+        self.assertIn("Dedicated: offline", first["reason"])
+
+        self.invoke("--apply", code=1)
+        self.assertIn("unresolved", self.output.getvalue())
+        self.assertEqual(self.moves, [uid(1)])
+        self.explorers[HOST, uid(1)].update(connected=True, initializing=1700000120)
+        self.invoke("--verify", "--only", uid(1), "--save-report", code=1)
+        check = json.loads((self.state / f"{HOST}-verify.json").read_text())["explorers"][0]
+        self.assertEqual(check["status"], "PENDING")
+        self.assertIn("Dedicated: initialising", check["reason"])
+        self.assertIn("last check-in 2023-11-14 22:13:20 UTC", check["reason"])
+        self.assertIn("last log upload 2023-11-14 22:14:20 UTC", check["reason"])
+        self.assertIn("Request recorded", check["reason"])
+
+        self.connect(uid(1))
+        self.explorers[HOST, uid(1)]["initializing"] = 0
+        self.never_connect = False
+        self.invoke("--apply", confirm=[f"MOVE 1 TO {HOST}"])
+        self.assertEqual(self.moves, [uid(1), uid(2)])
+
+    def test_tls_eof_retries_only_reads_and_certificate_errors_are_terminal(self):
+        opener = Mock()
+        api = migration.Console(migration.US, "CT-test-source", opener)
+        item = migration.Explorer(uid(101), uid(1))
+        eof = URLError(ssl.SSLEOFError("connection closed"))
+        opener.open.side_effect = [eof, Response([])]
+        with redirect_stderr(self.output):
+            self.assertEqual(api.listing(item, "/org/tasks"), [])
+        self.assertEqual(opener.open.call_count, 2)
+
+        opener.open.reset_mock()
+        opener.open.side_effect = URLError(ssl.SSLCertVerificationError("untrusted"))
+        with self.assertRaisesRegex(migration.Problem, "SSLCertVerificationError"):
+            api.listing(item, "/org/tasks")
+        self.assertEqual(opener.open.call_count, 1)
+        self.post_error = eof
+        self.invoke("--apply", confirm=[f"MOVE 1 TO {HOST}"], code=1)
+        self.assertEqual(self.moves, [uid(1)])
 
     def test_route_unavailable_fails_without_fallback(self):
         self.post_error = HTTPError("test", 404, "missing", {}, io.BytesIO())

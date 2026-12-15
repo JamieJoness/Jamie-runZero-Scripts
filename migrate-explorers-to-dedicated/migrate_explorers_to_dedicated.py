@@ -206,7 +206,8 @@ class Console:
                     raise Problem(f"{label}: HTTP {exc.code}", exc.code) from None
             except (OSError, http.client.HTTPException) as exc:
                 reason = getattr(exc, "reason", exc)
-                if move_to or attempt == 3 or isinstance(reason, ssl.SSLError):
+                fatal_tls = isinstance(reason, ssl.SSLError) and not isinstance(reason, ssl.SSLEOFError)
+                if move_to or attempt == 3 or fatal_tls:
                     raise Problem(f"{label}: {type(reason).__name__}; check HTTPS connectivity") from None
             except ValueError:
                 raise Problem(f"{label}: invalid JSON") from None
@@ -375,6 +376,21 @@ class Result:
         }
 
 
+def utc_time(timestamp: int) -> str:
+    return time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(timestamp))
+
+
+def connection_state(record: Row) -> str:
+    state = "offline"
+    if record["connected"]:
+        state = "initialising" if record.get("initializing") else "online"
+    for key, label in (("last_checkin", "last check-in"), ("last_log_upload", "last log upload")):
+        stamp = record.get(key)
+        if isinstance(stamp, int) and stamp > 0:
+            state += f", {label} {utc_time(stamp)}"
+    return state
+
+
 def inspect_pair(source: Console, target: Console, item: Explorer, attempted: bool) -> Result:
     result = Result(item, target_parent=target.branch.name if target.branch else "")
     try:
@@ -395,7 +411,8 @@ def inspect_pair(source: Console, target: Console, item: Explorer, attempted: bo
             result.reason = "Online only on the dedicated console."
         elif attempted:
             result.status = "PENDING"
-            result.reason = "Prior request not verified. Check both consoles; will not resubmit."
+            result.reason = (f"US: {connection_state(old)}. Dedicated: {connection_state(new)}. "
+                             "Prior request not verified; will not resubmit.")
         elif not old["connected"] or new["connected"] or old.get("initializing"):
             result.reason = (f"Expected US online and dedicated offline. US connected={old['connected']}, "
                              f"dedicated connected={new['connected']}. Check for a restart.")
@@ -435,19 +452,21 @@ def wait_for_move(source: Console, target: Console, planned: Result, timeout: in
     while True:
         new = target.get(item, item.path)
         check_record(new, item)
-        if new["connected"] and not new.get("initializing"):
+        remaining = deadline - time.monotonic()
+        connected = new["connected"] and not new.get("initializing")
+        if connected or remaining <= 0:
             old = source.get(item, item.path)
             check_record(old, item)
-            if not old["connected"]:
+            if connected and not old["connected"]:
                 verified = inspect_pair(source, target, item, attempted=True)
                 if verified.status != "VERIFIED":
                     raise Problem(f"Post-move verification failed: {verified.reason}")
                 if verified.fingerprint != planned.fingerprint:
                     raise Problem("Explorer identity or schedule settings changed during the move")
                 return verified
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            raise Problem("Timed out waiting for a verified reconnection. Check both consoles.")
+            if remaining <= 0:
+                raise Problem(f"Timed out waiting for a verified reconnection. US: {connection_state(old)}. "
+                              f"Dedicated: {connection_state(new)}. Run --verify --only {item.explorer_id}.")
         time.sleep(min(10, remaining))
 
 
@@ -505,17 +524,24 @@ def run(args: argparse.Namespace, selected: list[Explorer], source: Console, tar
         target = replace(target, branch=branch)
     print(f"State directory: {folder}")
     results = []
+    unresolved = []
     with journal(folder, args.apply) as db:
         for item in selected:
-            prior = db.execute("SELECT org,target FROM moves WHERE explorer=?",
+            prior = db.execute("SELECT org,target,submitted FROM moves WHERE explorer=?",
                                (item.explorer_id,)).fetchone()
-            if prior and prior != (item.organization_id, target.host):
+            if prior and prior[:2] != (item.organization_id, target.host):
                 result = Result(item, reason="Previous request used a different organisation or console")
             else:
                 result = inspect_pair(source, target, item, attempted=bool(prior))
+            if prior and result.status != "VERIFIED":
+                result.reason = f"Request recorded {utc_time(prior[2])}. {result.reason}"
+                unresolved.append(item.explorer_id)
             results.append(result)
             result.show()
 
+        if args.apply and unresolved:
+            raise Problem(f"No new requests sent. {len(unresolved)} prior request(s) unresolved. "
+                          f"Check the first with --verify --only {unresolved[0]}.")
         ready = [i for i, result in enumerate(results) if result.status == "READY"]
         try:
             if args.apply and ready:
