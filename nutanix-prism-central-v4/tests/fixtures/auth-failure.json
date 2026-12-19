@@ -1,0 +1,51 @@
+{
+  "name": "auth-failure",
+  "description": "Prism Central refuses the credential on the first call. The task must end in error naming the credential, and nothing else may be requested with it.",
+  "kwargs": {
+    "url": "$BASE",
+    "username": "fixture-viewer",
+    "password": "fixture-password",
+    "tls_disable_validation": "true"
+  },
+  "routes": [
+    {
+      "match": {
+        "method": "GET",
+        "path": "/api/clustermgmt/v4.0/config/clusters"
+      },
+      "responses": [
+        {
+          "status": 401,
+          "json": {
+            "data": {
+              "error": [
+                {
+                  "message": "Authentication required."
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    }
+  ],
+  "expect": {
+    "asset_count": 0,
+    "error_contains": [
+      "Prism Central rejected the credential",
+      "status 401"
+    ],
+    "requests_absent": [
+      {
+        "path": "/api/vmm/v4.0/ahv/config/vms"
+      },
+      {
+        "path": "/api/clustermgmt/v4.0/config/hosts"
+      },
+      {
+        "path": "/api/prism/v4.0/config/categories"
+      }
+    ]
+  }
+}

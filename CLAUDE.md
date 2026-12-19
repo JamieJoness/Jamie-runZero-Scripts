@@ -1,0 +1,1 @@
+- Scripts that change data run as a preview by default and only write with `--apply`, which needs interactive confirmation. When running a script, always run the preview first.

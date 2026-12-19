@@ -1,0 +1,251 @@
+{
+  "name": "similar-names",
+  "description": "Two different VMs share the name web-01 and an address, one on each cluster. Their extIds differ, so they must stay two assets with two ids.",
+  "kwargs": {
+    "url": "$BASE",
+    "username": "fixture-viewer",
+    "password": "fixture-password",
+    "tls_disable_validation": "true",
+    "import_hosts": "false",
+    "import_esxi_vms": "false",
+    "categories_as_tags": "false"
+  },
+  "routes": [
+    {
+      "match": {
+        "method": "GET",
+        "path": "/api/clustermgmt/v4.0/config/clusters"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": {
+            "data": [
+              {
+                "extId": "00000000-0000-4000-8000-00000000pc01",
+                "name": "pc-01",
+                "config": {
+                  "clusterFunction": [
+                    "PRISM_CENTRAL"
+                  ],
+                  "buildInfo": {
+                    "version": "pc.2024.3"
+                  }
+                }
+              },
+              {
+                "extId": "0005e1c1-aaaa-4000-8000-00000000000a",
+                "name": "Cluster A",
+                "config": {
+                  "clusterFunction": [
+                    "AOS"
+                  ],
+                  "hypervisorTypes": [
+                    "AHV"
+                  ],
+                  "buildInfo": {
+                    "version": "7.0",
+                    "fullVersion": "el8.5-release-fraser-7.0"
+                  }
+                },
+                "network": {
+                  "externalAddress": {
+                    "ipv4": {
+                      "value": "10.10.0.5",
+                      "prefixLength": 24
+                    }
+                  }
+                },
+                "nodes": {
+                  "numberOfNodes": 2
+                }
+              },
+              {
+                "extId": "0005e1c1-bbbb-4000-8000-00000000000b",
+                "name": "cluster-b",
+                "config": {
+                  "clusterFunction": [
+                    "AOS"
+                  ],
+                  "hypervisorTypes": [
+                    "ESX"
+                  ],
+                  "buildInfo": {
+                    "version": "6.8"
+                  }
+                }
+              }
+            ],
+            "metadata": {
+              "totalAvailableResults": 3,
+              "links": [
+                {
+                  "href": "https://pc/api",
+                  "rel": "self"
+                }
+              ]
+            },
+            "$objectType": "list"
+          }
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    },
+    {
+      "match": {
+        "method": "GET",
+        "path": "/api/vmm/v4.0/ahv/config/vms"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": {
+            "data": [
+              {
+                "extId": "bbbbbbbb-0000-4000-8000-000000000001",
+                "name": "web-01",
+                "description": "frontend",
+                "powerState": "ON",
+                "cluster": {
+                  "extId": "0005e1c1-aaaa-4000-8000-00000000000a"
+                },
+                "host": {
+                  "extId": "aaaaaaaa-0000-4000-8000-000000000001"
+                },
+                "categories": [],
+                "guestTools": {
+                  "guestOsVersion": "Windows Server 2022"
+                },
+                "machineType": "Q35",
+                "biosUuid": "bbbbbbbb-0000-4000-8000-0000000000b1",
+                "memorySizeBytes": 8589934592,
+                "numSockets": 2,
+                "numCoresPerSocket": 2,
+                "numThreadsPerCore": 1,
+                "createTime": "2025-03-01T10:00:00Z",
+                "updateTime": "2026-12-01T10:00:00Z",
+                "nics": [
+                  {
+                    "extId": "nic-506b8d000001",
+                    "backingInfo": {
+                      "macAddress": "50:6b:8d:00:00:01",
+                      "isConnected": true,
+                      "model": "VIRTIO"
+                    },
+                    "networkInfo": {
+                      "nicType": "NORMAL_NIC",
+                      "subnet": {
+                        "extId": "dddddddd-0000-4000-8000-000000000001"
+                      },
+                      "ipv4Info": {
+                        "learnedIpAddresses": [
+                          {
+                            "value": "10.10.50.11",
+                            "prefixLength": 32
+                          }
+                        ]
+                      },
+                      "ipv4Config": {
+                        "shouldAssignIp": true,
+                        "ipAddress": {
+                          "value": "10.10.50.11",
+                          "prefixLength": 32
+                        },
+                        "secondaryIpAddressList": [
+                          {
+                            "value": "10.10.50.12"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "extId": "nic-506b8d000002",
+                    "backingInfo": {
+                      "macAddress": "50:6b:8d:00:00:02",
+                      "isConnected": true,
+                      "model": "VIRTIO"
+                    },
+                    "networkInfo": {
+                      "nicType": "NORMAL_NIC",
+                      "subnet": {
+                        "extId": "dddddddd-0000-4000-8000-000000000001"
+                      },
+                      "ipv4Info": {
+                        "learnedIpAddresses": [
+                          {
+                            "value": "10.10.60.11",
+                            "prefixLength": 32
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "extId": "bbbbbbbb-0000-4000-8000-0000000000d1",
+                "name": "web-01",
+                "powerState": "ON",
+                "cluster": {
+                  "extId": "0005e1c1-bbbb-4000-8000-00000000000b"
+                },
+                "nics": [
+                  {
+                    "extId": "nic-506b8d0000d1",
+                    "backingInfo": {
+                      "macAddress": "50:6b:8d:00:00:d1",
+                      "isConnected": true,
+                      "model": "VIRTIO"
+                    },
+                    "networkInfo": {
+                      "nicType": "NORMAL_NIC",
+                      "subnet": {
+                        "extId": "dddddddd-0000-4000-8000-000000000001"
+                      },
+                      "ipv4Info": {
+                        "learnedIpAddresses": [
+                          {
+                            "value": "10.10.50.11",
+                            "prefixLength": 32
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "metadata": {
+              "totalAvailableResults": 2,
+              "links": [
+                {
+                  "href": "https://pc/api",
+                  "rel": "self"
+                }
+              ]
+            },
+            "$objectType": "list"
+          }
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    }
+  ],
+  "expect": {
+    "asset_count": 2,
+    "ids": [
+      "nutanix:0005e1c1-aaaa-4000-8000-00000000000a:vm:bbbbbbbb-0000-4000-8000-000000000001",
+      "nutanix:0005e1c1-bbbb-4000-8000-00000000000b:vm:bbbbbbbb-0000-4000-8000-0000000000d1"
+    ],
+    "assets": [
+      {
+        "id": "nutanix:0005e1c1-bbbb-4000-8000-00000000000b:vm:bbbbbbbb-0000-4000-8000-0000000000d1",
+        "fields": {
+          "hostnames": "web-01",
+          "macAddresses": "50:6b:8d:00:00:d1"
+        }
+      }
+    ]
+  }
+}

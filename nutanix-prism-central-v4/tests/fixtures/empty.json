@@ -1,0 +1,118 @@
+{
+  "name": "empty",
+  "description": "A Prism Central with no managed clusters and no VMs. The v4 list APIs omit data on an empty result. Zero assets and a successful run.",
+  "kwargs": {
+    "url": "$BASE",
+    "username": "fixture-viewer",
+    "password": "fixture-password",
+    "tls_disable_validation": "true"
+  },
+  "routes": [
+    {
+      "match": {
+        "method": "GET",
+        "path": "/api/clustermgmt/v4.0/config/clusters"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": {
+            "data": [
+              {
+                "extId": "00000000-0000-4000-8000-00000000pc01",
+                "name": "pc-01",
+                "config": {
+                  "clusterFunction": [
+                    "PRISM_CENTRAL"
+                  ],
+                  "buildInfo": {
+                    "version": "pc.2024.3"
+                  }
+                }
+              }
+            ],
+            "metadata": {
+              "totalAvailableResults": 1
+            }
+          }
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    },
+    {
+      "match": {
+        "method": "GET",
+        "path": "/api/prism/v4.0/config/categories"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": {
+            "metadata": {
+              "totalAvailableResults": 0
+            }
+          }
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    },
+    {
+      "match": {
+        "method": "GET",
+        "path": "/api/clustermgmt/v4.0/config/hosts"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": {
+            "metadata": {
+              "totalAvailableResults": 0
+            }
+          }
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    },
+    {
+      "match": {
+        "method": "GET",
+        "path": "/api/vmm/v4.0/ahv/config/vms"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": {
+            "metadata": {
+              "totalAvailableResults": 0
+            }
+          }
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    },
+    {
+      "match": {
+        "method": "GET",
+        "path": "/api/vmm/v4.0/esxi/config/vms"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": {
+            "metadata": {
+              "totalAvailableResults": 0
+            }
+          }
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    }
+  ],
+  "expect": {
+    "asset_count": 0,
+    "log_contains": [
+      "Prism Central manages 0 clusters",
+      "no assets retrieved"
+    ]
+  }
+}

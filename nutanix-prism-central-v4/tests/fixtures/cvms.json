@@ -1,0 +1,367 @@
+{
+  "name": "cvms",
+  "description": "import_cvms on: each host with a CVM address also yields a Controller VM asset keyed on its host, carrying the CVM external address and the cluster AOS version.",
+  "kwargs": {
+    "url": "$BASE",
+    "username": "fixture-viewer",
+    "password": "fixture-password",
+    "tls_disable_validation": "true",
+    "import_cvms": "true",
+    "import_vms": "false",
+    "import_esxi_vms": "false",
+    "import_host_nics": "false"
+  },
+  "routes": [
+    {
+      "match": {
+        "method": "GET",
+        "path": "/api/clustermgmt/v4.0/config/clusters"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": {
+            "data": [
+              {
+                "extId": "00000000-0000-4000-8000-00000000pc01",
+                "name": "pc-01",
+                "config": {
+                  "clusterFunction": [
+                    "PRISM_CENTRAL"
+                  ],
+                  "buildInfo": {
+                    "version": "pc.2024.3"
+                  }
+                }
+              },
+              {
+                "extId": "0005e1c1-aaaa-4000-8000-00000000000a",
+                "name": "Cluster A",
+                "config": {
+                  "clusterFunction": [
+                    "AOS"
+                  ],
+                  "hypervisorTypes": [
+                    "AHV"
+                  ],
+                  "buildInfo": {
+                    "version": "7.0",
+                    "fullVersion": "el8.5-release-fraser-7.0"
+                  }
+                },
+                "network": {
+                  "externalAddress": {
+                    "ipv4": {
+                      "value": "10.10.0.5",
+                      "prefixLength": 24
+                    }
+                  }
+                },
+                "nodes": {
+                  "numberOfNodes": 2
+                }
+              },
+              {
+                "extId": "0005e1c1-bbbb-4000-8000-00000000000b",
+                "name": "cluster-b",
+                "config": {
+                  "clusterFunction": [
+                    "AOS"
+                  ],
+                  "hypervisorTypes": [
+                    "ESX"
+                  ],
+                  "buildInfo": {
+                    "version": "6.8"
+                  }
+                }
+              }
+            ],
+            "metadata": {
+              "totalAvailableResults": 3,
+              "links": [
+                {
+                  "href": "https://pc/api",
+                  "rel": "self"
+                }
+              ]
+            },
+            "$objectType": "list"
+          }
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    },
+    {
+      "match": {
+        "method": "GET",
+        "path": "/api/prism/v4.0/config/categories"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": {
+            "data": [
+              {
+                "extId": "cccccccc-0000-4000-8000-000000000001",
+                "key": "Environment",
+                "value": "Production",
+                "type": "USER"
+              },
+              {
+                "extId": "cccccccc-0000-4000-8000-000000000002",
+                "key": "AppTier",
+                "value": "Web Front",
+                "type": "USER"
+              }
+            ],
+            "metadata": {
+              "totalAvailableResults": 2,
+              "links": [
+                {
+                  "href": "https://pc/api",
+                  "rel": "self"
+                }
+              ]
+            },
+            "$objectType": "list"
+          }
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    },
+    {
+      "match": {
+        "method": "GET",
+        "path": "/api/clustermgmt/v4.0/config/hosts"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": {
+            "data": [
+              {
+                "extId": "aaaaaaaa-0000-4000-8000-000000000001",
+                "hostName": "NTNX-21SM6K440123-A",
+                "hostType": "HYPER_CONVERGED",
+                "cluster": {
+                  "uuid": "0005e1c1-aaaa-4000-8000-00000000000a",
+                  "name": "Cluster A"
+                },
+                "hypervisor": {
+                  "externalAddress": {
+                    "ipv4": {
+                      "value": "10.10.0.11",
+                      "prefixLength": 24
+                    }
+                  },
+                  "fullName": "AHV 10.0.1",
+                  "type": "AHV",
+                  "state": "ACROPOLIS_NORMAL",
+                  "numberOfVms": 3,
+                  "acropolisConnectionState": "CONNECTED"
+                },
+                "controllerVm": {
+                  "externalAddress": {
+                    "ipv4": {
+                      "value": "10.10.0.21",
+                      "prefixLength": 24
+                    }
+                  },
+                  "backplaneAddress": {
+                    "ipv4": {
+                      "value": "192.168.5.2",
+                      "prefixLength": 24
+                    }
+                  },
+                  "natPort": 2222
+                },
+                "ipmi": {
+                  "ip": {
+                    "ipv4": {
+                      "value": "10.10.1.11",
+                      "prefixLength": 24
+                    }
+                  },
+                  "username": "ADMIN"
+                },
+                "blockModel": "NX-3170-G8",
+                "blockSerial": "21SM6K440123",
+                "bootTimeUsecs": 1765000000000000,
+                "cpuModel": "Intel(R) Xeon(R) Gold 6338",
+                "numberOfCpuCores": 32,
+                "numberOfCpuSockets": 2,
+                "numberOfCpuThreads": 64,
+                "memorySizeBytes": 549755813888,
+                "maintenanceState": "normal",
+                "nodeStatus": "NORMAL",
+                "isDegraded": false,
+                "isSecureBooted": true,
+                "isRebootPending": false
+              },
+              {
+                "extId": "aaaaaaaa-0000-4000-8000-000000000002",
+                "hostName": "NTNX-21SM6K440123-B",
+                "hostType": "HYPER_CONVERGED",
+                "cluster": {
+                  "uuid": "0005e1c1-aaaa-4000-8000-00000000000a",
+                  "name": "Cluster A"
+                },
+                "hypervisor": {
+                  "externalAddress": {
+                    "ipv4": {
+                      "value": "10.10.0.12",
+                      "prefixLength": 24
+                    }
+                  },
+                  "fullName": "AHV 10.0.1",
+                  "type": "AHV",
+                  "state": "ACROPOLIS_NORMAL",
+                  "numberOfVms": 3,
+                  "acropolisConnectionState": "CONNECTED"
+                },
+                "controllerVm": {
+                  "externalAddress": {
+                    "ipv4": {
+                      "value": "10.10.0.22",
+                      "prefixLength": 24
+                    }
+                  },
+                  "backplaneAddress": {
+                    "ipv4": {
+                      "value": "192.168.5.2",
+                      "prefixLength": 24
+                    }
+                  },
+                  "natPort": 2222
+                },
+                "ipmi": {
+                  "ip": {
+                    "ipv4": {
+                      "value": "10.10.1.12",
+                      "prefixLength": 24
+                    }
+                  },
+                  "username": "ADMIN"
+                },
+                "blockModel": "NX-3170-G8",
+                "blockSerial": "21SM6K440123",
+                "bootTimeUsecs": 9999999999000000,
+                "cpuModel": "Intel(R) Xeon(R) Gold 6338",
+                "numberOfCpuCores": 32,
+                "numberOfCpuSockets": 2,
+                "numberOfCpuThreads": 64,
+                "memorySizeBytes": 549755813888,
+                "maintenanceState": "normal",
+                "nodeStatus": "NORMAL",
+                "isDegraded": false,
+                "isSecureBooted": true,
+                "isRebootPending": false
+              },
+              {
+                "extId": "aaaaaaaa-0000-4000-8000-000000000003",
+                "hostName": "esx-node-3",
+                "hostType": "HYPER_CONVERGED",
+                "cluster": {
+                  "uuid": "0005e1c1-bbbb-4000-8000-00000000000b",
+                  "name": "cluster-b"
+                },
+                "hypervisor": {
+                  "externalAddress": {
+                    "ipv4": {
+                      "value": "10.20.0.13",
+                      "prefixLength": 24
+                    }
+                  },
+                  "fullName": "VMware ESXi 8.0.2",
+                  "type": "ESX",
+                  "state": "ACROPOLIS_NORMAL",
+                  "numberOfVms": 3,
+                  "acropolisConnectionState": "CONNECTED"
+                },
+                "controllerVm": {
+                  "externalAddress": {
+                    "ipv4": {
+                      "value": "10.20.0.23",
+                      "prefixLength": 24
+                    }
+                  },
+                  "backplaneAddress": {
+                    "ipv4": {
+                      "value": "192.168.5.2",
+                      "prefixLength": 24
+                    }
+                  },
+                  "natPort": 2222
+                },
+                "ipmi": {
+                  "ip": {
+                    "ipv4": {
+                      "value": "10.20.1.13",
+                      "prefixLength": 24
+                    }
+                  },
+                  "username": "ADMIN"
+                },
+                "blockModel": "NX-3170-G8",
+                "blockSerial": "21SM6K440123",
+                "bootTimeUsecs": 1765000000000000,
+                "cpuModel": "Intel(R) Xeon(R) Gold 6338",
+                "numberOfCpuCores": 32,
+                "numberOfCpuSockets": 2,
+                "numberOfCpuThreads": 64,
+                "memorySizeBytes": 549755813888,
+                "maintenanceState": "normal",
+                "nodeStatus": "NORMAL",
+                "isDegraded": false,
+                "isSecureBooted": true,
+                "isRebootPending": false
+              }
+            ],
+            "metadata": {
+              "totalAvailableResults": 3,
+              "links": [
+                {
+                  "href": "https://pc/api",
+                  "rel": "self"
+                }
+              ]
+            },
+            "$objectType": "list"
+          }
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    }
+  ],
+  "expect": {
+    "asset_count": 6,
+    "assets": [
+      {
+        "id": "nutanix:0005e1c1-aaaa-4000-8000-00000000000a:cvm:aaaaaaaa-0000-4000-8000-000000000001",
+        "fields": {
+          "_attrType": "cvm",
+          "ipAddresses": "10.10.0.21",
+          "os": "Nutanix AOS",
+          "osVersion": "7.0"
+        },
+        "fields_absent": [
+          "macAddresses",
+          "hostnames"
+        ]
+      },
+      {
+        "id": "nutanix:0005e1c1-aaaa-4000-8000-00000000000a:host:aaaaaaaa-0000-4000-8000-000000000001",
+        "fields": {
+          "ipAddresses": "10.10.0.11"
+        }
+      }
+    ],
+    "ids": [
+      "nutanix:0005e1c1-aaaa-4000-8000-00000000000a:host:aaaaaaaa-0000-4000-8000-000000000001",
+      "nutanix:0005e1c1-aaaa-4000-8000-00000000000a:cvm:aaaaaaaa-0000-4000-8000-000000000001",
+      "nutanix:0005e1c1-aaaa-4000-8000-00000000000a:cvm:aaaaaaaa-0000-4000-8000-000000000002",
+      "nutanix:0005e1c1-bbbb-4000-8000-00000000000b:cvm:aaaaaaaa-0000-4000-8000-000000000003"
+    ]
+  }
+}

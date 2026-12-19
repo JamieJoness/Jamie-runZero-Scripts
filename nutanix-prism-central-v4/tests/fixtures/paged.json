@@ -1,0 +1,463 @@
+{
+  "name": "paged",
+  "description": "page_size 2 with five AHV VMs over three pages. totalAvailableResults is 5, so the walk stops after page 2 without asking for page 3. Proves $page is 0-based and advances, and $limit carries page_size.",
+  "kwargs": {
+    "url": "$BASE",
+    "username": "fixture-viewer",
+    "password": "fixture-password",
+    "tls_disable_validation": "true",
+    "page_size": "2",
+    "import_hosts": "false",
+    "import_esxi_vms": "false",
+    "categories_as_tags": "false"
+  },
+  "routes": [
+    {
+      "match": {
+        "method": "GET",
+        "path": "/api/clustermgmt/v4.0/config/clusters"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": {
+            "data": [
+              {
+                "extId": "00000000-0000-4000-8000-00000000pc01",
+                "name": "pc-01",
+                "config": {
+                  "clusterFunction": [
+                    "PRISM_CENTRAL"
+                  ],
+                  "buildInfo": {
+                    "version": "pc.2024.3"
+                  }
+                }
+              },
+              {
+                "extId": "0005e1c1-aaaa-4000-8000-00000000000a",
+                "name": "Cluster A",
+                "config": {
+                  "clusterFunction": [
+                    "AOS"
+                  ],
+                  "hypervisorTypes": [
+                    "AHV"
+                  ],
+                  "buildInfo": {
+                    "version": "7.0",
+                    "fullVersion": "el8.5-release-fraser-7.0"
+                  }
+                },
+                "network": {
+                  "externalAddress": {
+                    "ipv4": {
+                      "value": "10.10.0.5",
+                      "prefixLength": 24
+                    }
+                  }
+                },
+                "nodes": {
+                  "numberOfNodes": 2
+                }
+              },
+              {
+                "extId": "0005e1c1-bbbb-4000-8000-00000000000b",
+                "name": "cluster-b",
+                "config": {
+                  "clusterFunction": [
+                    "AOS"
+                  ],
+                  "hypervisorTypes": [
+                    "ESX"
+                  ],
+                  "buildInfo": {
+                    "version": "6.8"
+                  }
+                }
+              }
+            ],
+            "metadata": {
+              "totalAvailableResults": 3,
+              "links": [
+                {
+                  "href": "https://pc/api",
+                  "rel": "self"
+                }
+              ]
+            },
+            "$objectType": "list"
+          }
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    },
+    {
+      "match": {
+        "method": "GET",
+        "path": "/api/vmm/v4.0/ahv/config/vms",
+        "query_contains": "$page=0&$limit=2"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": {
+            "data": [
+              {
+                "extId": "bbbbbbbb-0000-4000-8000-000000000001",
+                "name": "web-01",
+                "description": "frontend",
+                "powerState": "ON",
+                "cluster": {
+                  "extId": "0005e1c1-aaaa-4000-8000-00000000000a"
+                },
+                "host": {
+                  "extId": "aaaaaaaa-0000-4000-8000-000000000001"
+                },
+                "categories": [
+                  {
+                    "extId": "cccccccc-0000-4000-8000-000000000001"
+                  },
+                  {
+                    "extId": "cccccccc-0000-4000-8000-000000000002"
+                  }
+                ],
+                "guestTools": {
+                  "guestOsVersion": "Windows Server 2022"
+                },
+                "machineType": "Q35",
+                "biosUuid": "bbbbbbbb-0000-4000-8000-0000000000b1",
+                "memorySizeBytes": 8589934592,
+                "numSockets": 2,
+                "numCoresPerSocket": 2,
+                "numThreadsPerCore": 1,
+                "createTime": "2025-03-01T10:00:00Z",
+                "updateTime": "2026-12-01T10:00:00Z",
+                "nics": [
+                  {
+                    "extId": "nic-506b8d000001",
+                    "backingInfo": {
+                      "macAddress": "50:6b:8d:00:00:01",
+                      "isConnected": true,
+                      "model": "VIRTIO"
+                    },
+                    "networkInfo": {
+                      "nicType": "NORMAL_NIC",
+                      "subnet": {
+                        "extId": "dddddddd-0000-4000-8000-000000000001"
+                      },
+                      "ipv4Info": {
+                        "learnedIpAddresses": [
+                          {
+                            "value": "10.10.50.11",
+                            "prefixLength": 32
+                          }
+                        ]
+                      },
+                      "ipv4Config": {
+                        "shouldAssignIp": true,
+                        "ipAddress": {
+                          "value": "10.10.50.11",
+                          "prefixLength": 32
+                        },
+                        "secondaryIpAddressList": [
+                          {
+                            "value": "10.10.50.12"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "extId": "nic-506b8d000002",
+                    "backingInfo": {
+                      "macAddress": "50:6b:8d:00:00:02",
+                      "isConnected": true,
+                      "model": "VIRTIO"
+                    },
+                    "networkInfo": {
+                      "nicType": "NORMAL_NIC",
+                      "subnet": {
+                        "extId": "dddddddd-0000-4000-8000-000000000001"
+                      },
+                      "ipv4Info": {
+                        "learnedIpAddresses": [
+                          {
+                            "value": "10.10.60.11",
+                            "prefixLength": 32
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "extId": "bbbbbbbb-0000-4000-8000-000000000002",
+                "name": "db-02",
+                "powerState": "OFF",
+                "cluster": {
+                  "extId": "0005e1c1-aaaa-4000-8000-00000000000a"
+                },
+                "categories": [
+                  {
+                    "extId": "cccccccc-0000-4000-8000-000000000001"
+                  }
+                ],
+                "nics": [
+                  {
+                    "extId": "nic-506b8d000003",
+                    "backingInfo": {
+                      "macAddress": "50:6b:8d:00:00:03",
+                      "isConnected": true,
+                      "model": "VIRTIO"
+                    },
+                    "networkInfo": {
+                      "nicType": "NORMAL_NIC",
+                      "subnet": {
+                        "extId": "dddddddd-0000-4000-8000-000000000001"
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "metadata": {
+              "totalAvailableResults": 5,
+              "links": [
+                {
+                  "href": "https://pc/api",
+                  "rel": "self"
+                }
+              ]
+            },
+            "$objectType": "list"
+          }
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    },
+    {
+      "match": {
+        "method": "GET",
+        "path": "/api/vmm/v4.0/ahv/config/vms",
+        "query_contains": "$page=1&$limit=2"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": {
+            "data": [
+              {
+                "extId": "bbbbbbbb-0000-4000-8000-000000000003",
+                "name": "app-03",
+                "powerState": "ON",
+                "cluster": {
+                  "extId": "0005e1c1-aaaa-4000-8000-00000000000a"
+                },
+                "host": {
+                  "extId": "aaaaaaaa-0000-4000-8000-000000000002"
+                },
+                "nics": [
+                  {
+                    "extId": "nic-v41",
+                    "nicBackingInfo": {
+                      "$objectType": "vmm.v4.ahv.config.VirtualEthernetNic",
+                      "macAddress": "50:6b:8d:00:00:04"
+                    },
+                    "nicNetworkInfo": {
+                      "$objectType": "vmm.v4.ahv.config.VirtualEthernetNicNetworkInfo",
+                      "ipv4Info": {
+                        "learnedIpAddresses": [
+                          {
+                            "value": "10.20.50.13"
+                          }
+                        ]
+                      },
+                      "ipv6Info": {
+                        "learnedIpv6Addresses": [
+                          {
+                            "value": "2001:db8:20::13"
+                          },
+                          {
+                            "value": "fe80::526b:8dff:fe00:4"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "extId": "bbbbbbbb-0000-4000-8000-000000000004",
+                "name": "lab-04",
+                "powerState": "ON",
+                "cluster": {
+                  "extId": "0005e1c1-aaaa-4000-8000-00000000000a"
+                },
+                "nics": [
+                  {
+                    "extId": "nic-506b8d000005",
+                    "backingInfo": {
+                      "macAddress": "50:6b:8d:00:00:05",
+                      "isConnected": true,
+                      "model": "VIRTIO"
+                    },
+                    "networkInfo": {
+                      "nicType": "NORMAL_NIC",
+                      "subnet": {
+                        "extId": "dddddddd-0000-4000-8000-000000000001"
+                      },
+                      "ipv4Info": {
+                        "learnedIpAddresses": [
+                          {
+                            "value": "169.254.3.4",
+                            "prefixLength": 32
+                          },
+                          {
+                            "value": "127.0.0.1",
+                            "prefixLength": 32
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "metadata": {
+              "totalAvailableResults": 5,
+              "links": [
+                {
+                  "href": "https://pc/api",
+                  "rel": "self"
+                }
+              ]
+            },
+            "$objectType": "list"
+          }
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    },
+    {
+      "match": {
+        "method": "GET",
+        "path": "/api/vmm/v4.0/ahv/config/vms",
+        "query_contains": "$page=2&$limit=2"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": {
+            "data": [
+              {
+                "extId": "bbbbbbbb-0000-4000-8000-000000000007",
+                "name": "edge-07",
+                "powerState": "PAUSED",
+                "cluster": {
+                  "extId": "0005e1c1-aaaa-4000-8000-00000000000a"
+                },
+                "categories": [
+                  {
+                    "extId": "cccccccc-0000-4000-8000-0000000000ff"
+                  }
+                ],
+                "nics": [
+                  {
+                    "extId": "nic-506b8d000007",
+                    "backingInfo": {
+                      "macAddress": "50:6b:8d:00:00:07",
+                      "isConnected": true,
+                      "model": "VIRTIO"
+                    },
+                    "networkInfo": {
+                      "nicType": "NORMAL_NIC",
+                      "subnet": {
+                        "extId": "dddddddd-0000-4000-8000-000000000001"
+                      },
+                      "ipv4Info": {
+                        "learnedIpAddresses": [
+                          {
+                            "value": "10.10.50.17",
+                            "prefixLength": 32
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "metadata": {
+              "totalAvailableResults": 5,
+              "links": [
+                {
+                  "href": "https://pc/api",
+                  "rel": "self"
+                }
+              ]
+            },
+            "$objectType": "list"
+          }
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    },
+    {
+      "match": {
+        "method": "GET",
+        "path": "/api/vmm/v4.0/ahv/config/vms",
+        "query_contains": "$page=3"
+      },
+      "responses": [
+        {
+          "status": 500,
+          "json": {
+            "error": "page 3 must not be requested"
+          }
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    }
+  ],
+  "expect": {
+    "asset_count": 5,
+    "ids": [
+      "nutanix:0005e1c1-aaaa-4000-8000-00000000000a:vm:bbbbbbbb-0000-4000-8000-000000000001",
+      "nutanix:0005e1c1-aaaa-4000-8000-00000000000a:vm:bbbbbbbb-0000-4000-8000-000000000002",
+      "nutanix:0005e1c1-aaaa-4000-8000-00000000000a:vm:bbbbbbbb-0000-4000-8000-000000000003",
+      "nutanix:0005e1c1-aaaa-4000-8000-00000000000a:vm:bbbbbbbb-0000-4000-8000-000000000004",
+      "nutanix:0005e1c1-aaaa-4000-8000-00000000000a:vm:bbbbbbbb-0000-4000-8000-000000000007"
+    ],
+    "requests_include": [
+      {
+        "path": "/api/vmm/v4.0/ahv/config/vms",
+        "query_contains": "$page=0&$limit=2"
+      },
+      {
+        "path": "/api/vmm/v4.0/ahv/config/vms",
+        "query_contains": "$page=1&$limit=2"
+      },
+      {
+        "path": "/api/vmm/v4.0/ahv/config/vms",
+        "query_contains": "$page=2&$limit=2"
+      }
+    ],
+    "requests_absent": [
+      {
+        "path": "/api/vmm/v4.0/ahv/config/vms",
+        "query_contains": "$page=3"
+      },
+      {
+        "path": "/api/clustermgmt/v4.0/config/hosts"
+      },
+      {
+        "path": "/api/prism/v4.0/config/categories"
+      },
+      {
+        "path": "/api/vmm/v4.0/esxi/config/vms"
+      }
+    ]
+  }
+}
