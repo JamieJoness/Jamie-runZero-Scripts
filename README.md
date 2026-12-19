@@ -114,7 +114,7 @@ Python tools for moving or reshaping runZero accounts. All of them read the sour
 
 ### Run a custom integration
 
-1. Open the folder or file for the integration and read its README or header. It lists the vendor credentials, roles and network access you need.
+1. Open the folder or file for the integration and read its README or header, which lists the vendor credentials, roles and network access you need. You only need the `.star` file itself: copy its contents from GitHub.
 2. In runZero, open the [Custom sources page](https://console.runzero.com/custom-integrations) (Superuser access is required), click **Add custom integration** and paste in the `.star` script.
 3. Add a credential on the [Credentials page](https://console.runzero.com/credentials). The README or script header says which credential fields hold the URL, key and secret.
 4. Create a task that runs the integration on an Explorer (for on-premises systems) or a hosted zone (for SaaS APIs), then check the task log and the imported assets.
@@ -123,19 +123,23 @@ runZero's own guide covers the editor, the Starlark libraries and scheduling: [C
 
 ### Run a Python tool
 
+Every tool is a single, self-contained file, so you only need the one you want. Open it on GitHub, click **Download raw file** (or **Raw**, then save the page), or fetch it from the command line:
+
 ```bash
-git clone https://github.com/JamieJoness/Jamie-runZero-Scripts.git
+curl -O https://raw.githubusercontent.com/JamieJoness/Jamie-runZero-Scripts/main/migrate-onprem-to-saas/migrate_onprem_to_saas.py
 ```
 
 ```bash
-cd Jamie-runZero-Scripts
+python3 migrate_onprem_to_saas.py --help
 ```
+
+Most tools need Python 3.8 or later and a runZero API token (an organisation, account or export token, depending on the tool). Many use only the Python standard library. A few also need `requests`, and the vulnerability report needs `openpyxl` too:
 
 ```bash
-python3 migrate-onprem-to-saas/migrate_onprem_to_saas.py --help
+python3 -m pip install requests openpyxl
 ```
 
-Most tools need Python 3.8 or later and a runZero API token (an organisation, account or export token, depending on the tool). Single-file scripts take their settings from variables at the top of the file or from environment variables, as their header explains. Keep tokens out of the files you commit.
+Scripts take their settings from command-line options, environment variables or variables at the top of the file, as their README or header explains. If you edit a token into a file, do not share that copy.
 
 ## Testing
 
