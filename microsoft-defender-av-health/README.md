@@ -32,8 +32,8 @@ native integration later retains these fields.
 4. Each row is normalized into an `ImportAsset` keyed on Microsoft's stable
    `machineId` and streamed to the console incrementally (no full-estate
    buffering).
-5. The runZero cruncher merges each record into your existing assets — see
-   [Asset identity and correlation](#asset-identity-and-correlation).
+5. runZero merges each record into your existing assets (see
+   [Asset identity and correlation](#asset-identity-and-correlation)).
 
 ## runZero requirements
 
@@ -266,7 +266,7 @@ query.
 
 Verified against the platform's merge engine, not assumed:
 
-- **Foreign IDs do not merge across sources.** The cruncher looks up foreign-ID
+- **Foreign IDs do not merge across sources.** runZero looks up foreign-ID
   merge candidates scoped to the *same* integration, so this integration's
   `machineId`-based ID will never ID-match the native Defender integration's
   record even though both derive from the same GUID. Identical foreign IDs

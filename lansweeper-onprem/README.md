@@ -337,7 +337,7 @@ form from it and adds a credential type named after the integration.
   ids. Changing either later re-identifies every asset; set **Instance name**
   from the start if a rename or migration is plausible.
 
-## Development validation
+## Testing
 
 The script loads the `runzero.sql` module and speaks TDS, so the shared HTTP
 fixture harness cannot drive it. [tests/tds_server.py](./tests/tds_server.py)
@@ -346,13 +346,14 @@ is a small TDS 7.4 fixture server (PRELOGIN, LOGIN7, SQL batches,
 bit, datetime and nvarchar columns) that serves JSON fixture rows and applies
 the asset query's paging, state and type semantics. [tests/run.py](./tests/run.py)
 starts it per scenario, runs the real `runzero script` command against it and
-checks the exported assets with the sibling runzero-custom-integrations harness
-(expectations, invariants, determinism re-run).
+checks the exported assets with the harness from a sibling
+[`runzero-custom-integrations`](https://github.com/runZeroInc/runzero-custom-integrations) checkout
+(expectations, invariants, determinism re-run). Download the [runZero CLI](https://help.runzero.com/docs/custom-integration-scripts/#cli)
+from your runZero console and set `RUNZERO_SCANNER` to its path.
 
 ```sh
-cd platform/product/rumble-scanner && go build -tags recogNocloud,development -o /tmp/rumble-scanner .
-RUNZERO_SCANNER=/tmp/rumble-scanner python3 lansweeper-onprem/tests/run.py           # all scenarios
-RUNZERO_SCANNER=/tmp/rumble-scanner python3 lansweeper-onprem/tests/run.py happy     # one scenario
+RUNZERO_SCANNER=/path/to/runzero python3 lansweeper-onprem/tests/run.py           # all scenarios
+RUNZERO_SCANNER=/path/to/runzero python3 lansweeper-onprem/tests/run.py happy     # one scenario
 ```
 
 Scenarios: `happy` (every asset family, duplicates, skipped and excluded

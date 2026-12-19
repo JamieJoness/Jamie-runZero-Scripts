@@ -284,14 +284,15 @@ endpoint's stated URL and well-formed representative fixtures. Vendor response
 coverage, permissions, supported ID batch sizes, session behaviour and filter
 semantics still need confirmation on the actual appliance.
 
-## Development validation
+## Testing
 
-The tests reuse the sibling `runzero-custom-integrations` repository's HTTP
-fixture harness without copying or modifying it. Run with a current development
-runZero CLI:
+The tests reuse the HTTP fixture harness from a sibling
+[`runzero-custom-integrations`](https://github.com/runZeroInc/runzero-custom-integrations) checkout
+without copying or modifying it. Download the [runZero CLI](https://help.runzero.com/docs/custom-integration-scripts/#cli) from your runZero
+console and set `RUNZERO_SCANNER` to its path:
 
 ```sh
-PYTHONDONTWRITEBYTECODE=1 RUNZERO_SCANNER=/tmp/rumble-scanner \
+PYTHONDONTWRITEBYTECODE=1 RUNZERO_SCANNER=/path/to/runzero \
   python3 -m unittest discover -s aruba-airwave/tests -v
 ```
 
@@ -317,5 +318,4 @@ Explorer test instead.
 The official repository catalog generator is intentionally not run here: it
 rewrites a repository-wide README/catalog and hard-codes links to the official
 library, where this standalone integration does not exist. All deliverable
-files remain in this directory, with no changes to the integration library or
-platform source.
+files remain in this directory, with no changes to the integration library.

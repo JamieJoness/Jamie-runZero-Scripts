@@ -446,9 +446,9 @@ missing-update records expose `articleId` and `classification` for grouping.
 
 ### How records reach your existing assets — read this before relying on it
 
-Verified against the platform's merge engine, not assumed:
+Tested against runZero's merge behaviour, not assumed:
 
-- **Foreign IDs do not merge across sources.** The cruncher looks up foreign-id
+- **Foreign IDs do not merge across sources.** runZero looks up foreign-id
   merge candidates within the *same* integration, so this integration's
   `ResourceID`-based id never id-matches the native MECM integration's record,
   even though both derive from the same number.
@@ -548,20 +548,21 @@ rather than silently truncating if it ever trips.
   per-update `classification` attribute shows whatever name the row carried.
 - Built-in collections are excluded by their reserved `SMS` id prefix.
 
-## Development validation
+## Testing
 
 The script loads the `runzero.sql` module and speaks TDS, so the shared HTTP
 fixture harness cannot drive it. [tests/tds_server.py](./tests/tds_server.py) is
 a small TDS 7.4 fixture server (PRELOGIN, LOGIN7, SQL batches, `sp_executesql`
 RPC with typed parameters, result sets with bigint/bit/float/datetime/nvarchar
 columns) that serves JSON fixture rows; [tests/run.py](./tests/run.py) runs the
-real runZero scanner against it and reuses the sibling
-`runzero-custom-integrations` harness for expectations, invariants and the
-determinism re-run. Run from this repository's root with a current development
-scanner:
+real runZero scanner against it and reuses the harness from a sibling
+[`runzero-custom-integrations`](https://github.com/runZeroInc/runzero-custom-integrations) checkout for
+expectations, invariants and the determinism re-run. Download the
+[runZero CLI](https://help.runzero.com/docs/custom-integration-scripts/#cli) from your runZero console, set `RUNZERO_SCANNER` to its path and
+run from this repository's root:
 
 ```sh
-export PYTHONDONTWRITEBYTECODE=1 RUNZERO_SCANNER=/tmp/rumble-scanner
+export PYTHONDONTWRITEBYTECODE=1 RUNZERO_SCANNER=/path/to/runzero
 python3 mecm-inventory/tests/run.py           # every scenario
 python3 mecm-inventory/tests/run.py happy     # one scenario
 ```

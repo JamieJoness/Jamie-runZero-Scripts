@@ -1,8 +1,7 @@
 # NinjaOne: Tag-Filtered Custom Integration
 
 Imports NinjaOne devices selected by their NinjaOne device tags, with extended
-inventory. It is based on the platform's native NinjaOne Starlark integration,
-but runs as a separate custom integration. No NinjaOne data is modified.
+inventory. It is based on runZero's built-in NinjaOne integration, but runs as a separate custom integration. No NinjaOne data is modified.
 
 **Readiness:** implemented and tested with synthetic API responses through the
 real runZero CLI. A live NinjaOne tenant and Console import have not been tested.
@@ -225,18 +224,21 @@ attribution. Handle existing inventory and retirement policies separately.
 Native and custom sources are distinct even when their device-ID strings match.
 
 Avoid overlapping custom software feeds on the same assets without testing the
-customer's platform version: the platform's custom-source software reconciliation
-can replace rows from another custom integration. Separate custom integration
+customer's runZero version: runZero's custom-source software reconciliation can
+replace rows from another custom integration. Separate custom integration
 UUIDs alone are not a guarantee of software isolation.
 
-## Offline Validation
+## Testing
 
 These tests need no customer credentials and make no calls to NinjaOne. They use
-the existing fixture harness from the sibling `runzero-custom-integrations`
-checkout and the real CLI. Python's standard library is sufficient.
+the existing fixture harness from the sibling
+[`runzero-custom-integrations`](https://github.com/runZeroInc/runzero-custom-integrations)
+checkout and the real runZero CLI. Download the CLI from your runZero console
+(see [the CLI documentation](https://help.runzero.com/docs/custom-integration-scripts/#cli))
+and set `RUNZERO_SCANNER` to its path. Python's standard library is sufficient.
 
 ```bash
-RUNZERO_SCANNER=/path/to/current/runzero \
+RUNZERO_SCANNER=/path/to/runzero \
   PYTHONDONTWRITEBYTECODE=1 python3 ninjaone-tags/test_ninjaone_tags.py -v
 ```
 
@@ -269,7 +271,9 @@ custom-field protection, interface mapping, large lists, and SDK limits.
 - [OAuth client configuration](https://www.ninjaone.com/docs/application-programming-interface-api/oauth-token-configuration/)
 - [runZero custom integration scripts](https://help.runzero.com/docs/custom-integration-scripts/)
 
-Implementation references were the platform-native NinjaOne script and the
-`create-custom-integration` skill in the local custom-integrations repository.
+Implementation references were runZero's built-in NinjaOne integration and the
+`create-custom-integration` skill in the
+[runzero-custom-integrations](https://github.com/runZeroInc/runzero-custom-integrations)
+repository.
 Public API schemas were checked on 2026-09-29. Catalog generation is not applicable
 to this standalone deliverable; no shared integration catalog is changed.

@@ -106,10 +106,9 @@ There is no third-party product here. The only credential is a runZero token.
 ## How the failed task is mapped onto the new scan
 
 This is the part that has to be right for "the same scan" to mean the same scan, so it is spelled
-out. The sources are the platform's own handlers: `actions/api_org_sites_scan.go` (what the scan
-endpoint reads and what it stores), `actions/api_org_tasks.go` (what `PATCH` accepts and when),
-`actions/hub.go` (how a recurring task's child is built and what is added at dispatch), and
-`actions/authz/scrub/scrub.go` (what the task API redacts).
+out. It covers what the scan endpoint reads and stores, what `PATCH /org/tasks/{id}` accepts and
+when, how a recurring task's child is built and what is added when it is dispatched to an
+Explorer, and what the task API redacts.
 
 | Failed task field | Where it goes | Note |
 | --- | --- | --- |
@@ -125,8 +124,8 @@ endpoint reads and what it stores), `actions/api_org_tasks.go` (what `PATCH` acc
 
 Parameters that describe one run rather than the scan are never copied: `task_id`, `site_id`,
 `server-time`, `agent-settings`, `max-data-acquisition-end-ts`, `sample-*`, `credentialsEncrypted`,
-`task-stopped`, `task-last-started-at`, `explorer-mode`, and the diagnostic flags. The hub adds
-these when it hands a task to an Explorer, and once a scan is processed the cruncher writes the
+`task-stopped`, `task-last-started-at`, `explorer-mode`, and the diagnostic flags. runZero adds
+these when it hands a task to an Explorer, and once a scan is processed it writes the
 Explorer's copy of the parameters back onto the task, so a failed task can carry all of them.
 `max-data-acquisition-end-ts` in particular is an absolute deadline; copied forward it would abort
 the rerun the moment it started.
@@ -136,9 +135,8 @@ keys are dropped, the scan runs with the scanner's defaults for them, and the lo
 
 ### Why a recurring task is not simply triggered
 
-`PATCH /org/tasks/{id}` can move a recurring task's `start_time`, and the hub would then run it
-immediately, but the next occurrence is calculated from `start_time`
-(`runzero/schedule/schedule.go`), so a 02:00 daily scan nudged at 08:15 becomes an 08:15 daily
+`PATCH /org/tasks/{id}` can move a recurring task's `start_time`, and runZero would then run it
+immediately, but the next occurrence is calculated from `start_time`, so a 02:00 daily scan nudged at 08:15 becomes an 08:15 daily
 scan. Creating a separate one-off task from the child's stored configuration leaves the schedule
 exactly as it was.
 
@@ -196,11 +194,13 @@ Fixture scenarios live in `tests/fixtures/`. They need no runZero credentials an
 a real console: each one stands up a local HTTP server that replays runZero API responses and runs
 the real CLI against it, reusing the fixture harness from a sibling
 [runzero-custom-integrations](https://github.com/runZeroInc/runzero-custom-integrations) checkout
-without copying it. Run from the root of `Jamie-runZero-Scripts`:
+without copying it. Set `RUNZERO_SCANNER` to the path of the runZero CLI, which you can
+[download from your runZero console](https://help.runzero.com/docs/custom-integration-scripts/#cli),
+and run from the root of `Jamie-runZero-Scripts`:
 
 ```bash
-RUNZERO_SCANNER=/path/to/rumble-scanner python3 runzero-rerun-failed-scans/tests/run.py        # every scenario
-RUNZERO_SCANNER=/path/to/rumble-scanner python3 runzero-rerun-failed-scans/tests/run.py happy  # one scenario
+RUNZERO_SCANNER=/path/to/runzero python3 runzero-rerun-failed-scans/tests/run.py        # every scenario
+RUNZERO_SCANNER=/path/to/runzero python3 runzero-rerun-failed-scans/tests/run.py happy  # one scenario
 ```
 
 Set `RUNZERO_CUSTOM_INTEGRATIONS` to the harness repository's root when it is not a sibling

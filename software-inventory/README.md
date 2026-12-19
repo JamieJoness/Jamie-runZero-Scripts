@@ -79,7 +79,7 @@ verify they remain separate after the first GUI import. Also pilot coexistence
 before importing onto assets that already receive software from other custom
 integration feeds; source reconciliation is controlled by the deployed console.
 
-## Development Verification
+## Testing
 
 These checks are not required on the customer laptop:
 
@@ -87,19 +87,7 @@ These checks are not required on the customer laptop:
 python3 -B -m unittest discover -s Jamie-runZero-Scripts/software-inventory -p 'test_convert_software_inventory.py' -v
 ```
 
-An opt-in check in the sibling platform checkout runs the converter, decodes its
-gzip archive with runZero's scan-data reader, and compares the records and parsed
-software with the native `ImportAsset` conversion. Follow that repository's build
-prerequisites before running it from the parent workspace:
-
-```sh
-go -C platform test ./research/software-inventory -count=1 -v \
-  -args -software-converter "$PWD/Jamie-runZero-Scripts/software-inventory/convert_software_inventory.py" \
-  -software-sample '/path/to/software_inventory 1.json'
-```
-
-The sample check expects the original two-machine, 27-package fixture. Customer
-data is not embedded in this repository or uploaded by the tests. Validation
+Customer data is not embedded in this repository or uploaded by the tests. Validation
 covers native file parsing and software conversion, not a live-console GUI import
 or database merge. The format is based on the custom-integration scan archives
 written by the [runZero CLI](https://help.runzero.com/docs/custom-integration-scripts/#cli-output).

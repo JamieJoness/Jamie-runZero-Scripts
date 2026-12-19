@@ -348,8 +348,9 @@ large inventory updates where practical; revalidate endpoints before remediation
 
 ## Validation
 
-From the `Jamie-runZero-Scripts` repository root, with a compatible runZero CLI
-and a sibling `runzero-custom-integrations` checkout available:
+From the `Jamie-runZero-Scripts` repository root, with the [runZero CLI](https://help.runzero.com/docs/custom-integration-scripts/#cli) (download it from
+your runZero console) and a sibling
+[`runzero-custom-integrations`](https://github.com/runZeroInc/runzero-custom-integrations) checkout available:
 
 ```sh
 export RUNZERO_SCANNER=/path/to/runzero
@@ -367,15 +368,6 @@ size limits, HTML escaping and ticket read-back checks. They make no live API
 calls. The generic `runzero script --validate` dummy responses do not model the
 required schedule or Halo reconciliation responses; use these fixtures for
 behavioural validation, not a relaxed production parser.
-
-With a sibling platform checkout and its required generated assets prepared:
-
-```sh
-cd ../platform
-RZ_CUSTOM_INTEGRATION_SCRIPTS_DIR="$PWD/../Jamie-runZero-Scripts/haloitsm-certificate-digest" \
-  go test -tags recogNocloud,development ./runzero \
-  -run '^TestCompat_AllShippedIntegrationsLoad$' -count=1
-```
 
 Before enabling the weekly task, verify against the **actual tenant version**:
 
@@ -404,11 +396,6 @@ Reviewed on 2026-10-01:
   The public schema is labelled API v2, not pinned to a customer's Halo release.
 - [runZero custom integration scripts](https://help.runzero.com/docs/custom-integration-scripts/)
   and [Starlark helper reference](https://github.com/runZeroInc/runzero-custom-integrations/blob/main/docs/starlark-helpers.md).
-- runZero implementation contracts: `models/certificates/certificate.go`,
-  `models/certificates/apicertificate.go`, `models/service.go`,
-  `actions/certificates/certificates.go`, `actions/import_export.go`,
-  `actions/certificates_search.go` and `actions/services_search.go` in the
-  sibling platform source, reviewed without modifying those files.
 
 The supplied `https://haloitsm.com/apidoc/info` returned 404 during research.
 The supplied `support.haloservicedesk.com/auth` and `/api` addresses are examples;

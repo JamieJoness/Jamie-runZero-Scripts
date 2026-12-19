@@ -133,11 +133,13 @@ the real offline validation.
 
 The scenarios under `detectify/tests/fixtures/` run the real runZero CLI
 against a local HTTP server that replays Detectify-shaped responses, reusing
-the fixture harness from the sibling `runzero-custom-integrations` checkout
-without copying or modifying it. Run from `Jamie-runZero-Scripts`:
+the fixture harness from a sibling [`runzero-custom-integrations`](https://github.com/runZeroInc/runzero-custom-integrations)
+checkout without copying or modifying it. Download the [runZero CLI](https://help.runzero.com/docs/custom-integration-scripts/#cli) from your
+runZero console, set `RUNZERO_SCANNER` to its path and run from
+`Jamie-runZero-Scripts`:
 
 ```bash
-export PYTHONDONTWRITEBYTECODE=1 RUNZERO_SCANNER=/tmp/rumble-scanner
+export PYTHONDONTWRITEBYTECODE=1 RUNZERO_SCANNER=/path/to/runzero
 python3 detectify/tests/run.py            # every scenario
 python3 detectify/tests/run.py happy      # one scenario
 ```
@@ -156,10 +158,6 @@ enrichment listing failing in a different way while the run still succeeds
 address with more services and breaches than the platform cap, proving the
 most severe findings and lowest ports survive the cut (`child-cap`). Every
 scenario that imports assets is run twice and the emitted ids must match.
-
-The script also passes the platform's compatibility loader test
-(`TestCompat_AllShippedIntegrationsLoad` with
-`RZ_CUSTOM_INTEGRATION_SCRIPTS_DIR` pointed at this directory).
 
 ### What's next?
 
@@ -230,7 +228,7 @@ The script also passes the platform's compatibility loader test
 ### Why these flags and not the usual outside-in preset
 
 The library's preset for a source without a device key is
-`no-id-match no-id-break`. It was tested against the platform's merge logic
+`no-id-match no-id-break`. It was tested against runZero's merge behaviour
 for this source and deliberately not used:
 
 - **Id matching stays on.** With `no-id-match`, the only way a record can find

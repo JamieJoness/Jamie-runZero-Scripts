@@ -110,11 +110,14 @@ real offline validation.
 
 The scenarios under `tenable-nessus-manager/tests/fixtures/` run the real
 runZero CLI against a local HTTP server that replays Nessus-shaped responses,
-reusing the fixture harness from the sibling `runzero-custom-integrations`
-checkout without copying or modifying it. Run from `Jamie-runZero-Scripts`:
+reusing the fixture harness from the sibling [`runzero-custom-integrations`](https://github.com/runZeroInc/runzero-custom-integrations)
+checkout without copying or modifying it. Download the runZero CLI from your runZero console (see
+[the CLI documentation](https://help.runzero.com/docs/custom-integration-scripts/#cli))
+and set `RUNZERO_SCANNER` to its path. Run from
+`Jamie-runZero-Scripts`:
 
 ```bash
-export PYTHONDONTWRITEBYTECODE=1 RUNZERO_SCANNER=/tmp/rumble-scanner
+export PYTHONDONTWRITEBYTECODE=1 RUNZERO_SCANNER=/path/to/runzero
 python3 tenable-nessus-manager/tests/run.py            # every scenario
 python3 tenable-nessus-manager/tests/run.py paged      # one scenario
 ```

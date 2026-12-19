@@ -331,8 +331,7 @@ backoff that honours `Retry-After`, so a large estate is slower but completes.
 
 ### Testing
 
-The script compiles, passes `runzero script --validate` and loads in the
-platform's `TestCompat_AllShippedIntegrationsLoad` check. Eleven fixture
+The script compiles and passes `runzero script --validate`. Eleven fixture
 scenarios in `tests/fixtures/` run the real runZero scanner against a local
 fixture server that replays v4-shaped responses:
 
@@ -354,14 +353,17 @@ The harness runs every scenario twice and fails if the asset ids differ
 between runs. It also checks that no id is emitted twice in one run.
 `tests/gen_fixtures.py` regenerates the fixture files.
 
-Run from the root of `Jamie-runZero-Scripts`:
+To run them, [download the runZero CLI](https://help.runzero.com/docs/custom-integration-scripts/#cli)
+from your runZero console and set `RUNZERO_SCANNER` to its path. Run from the
+root of `Jamie-runZero-Scripts`:
 
 ```bash
-RUNZERO_SCANNER=/path/to/rumble-scanner python3 nutanix-prism-central-v4/tests/run.py
+RUNZERO_SCANNER=/path/to/runzero python3 nutanix-prism-central-v4/tests/run.py
 ```
 
 The runner reuses the fixture server, invariants and expectation checks from a
-sibling `runzero-custom-integrations` checkout (or the one named by
+sibling [runzero-custom-integrations](https://github.com/runZeroInc/runzero-custom-integrations)
+checkout (or the one named by
 `RUNZERO_CUSTOM_INTEGRATIONS`).
 
 **Not yet tested against a real Prism Central.** The fixture responses were

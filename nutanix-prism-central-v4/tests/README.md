@@ -1,8 +1,8 @@
 # Fixture tests
 
 ```bash
-RUNZERO_SCANNER=/path/to/rumble-scanner python3 nutanix-prism-central-v4/tests/run.py          # every scenario
-RUNZERO_SCANNER=/path/to/rumble-scanner python3 nutanix-prism-central-v4/tests/run.py happy    # one scenario
+RUNZERO_SCANNER=/path/to/runzero python3 nutanix-prism-central-v4/tests/run.py          # every scenario
+RUNZERO_SCANNER=/path/to/runzero python3 nutanix-prism-central-v4/tests/run.py happy    # one scenario
 ```
 
 Run from the root of `Jamie-runZero-Scripts`. The scenario schema, substitution
@@ -11,11 +11,8 @@ tokens, `expect` keys and invariants are those of the
 which `run.py` imports unchanged from a sibling checkout (or the one named by
 `RUNZERO_CUSTOM_INTEGRATIONS`). Nothing from the harness is copied here.
 
-Build a scanner from the platform source with:
-
-```bash
-cd platform/product/rumble-scanner && go build -tags recogNocloud,development -o /tmp/rumble-scanner .
-```
+`RUNZERO_SCANNER` is the path to the runZero CLI, which you can
+[download from your runZero console](https://help.runzero.com/docs/custom-integration-scripts/#cli).
 
 The responses in `fixtures/` follow the v4.0 OpenAPI models for the vmm,
 clustermgmt and prism namespaces (`{"data": [...], "metadata":

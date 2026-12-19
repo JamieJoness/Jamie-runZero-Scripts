@@ -143,24 +143,26 @@ Scripts take their settings from command-line options, environment variables or 
 
 ## Testing
 
-Folders marked ✅ above have a `tests/` folder with fixtures or unit tests.
+Folders marked ✅ above include automated tests. For the custom integrations, these replay sample API responses through the runZero integration engine and check the assets that come out. They cover paging, failed logins, empty results, a request failing part way through, bad or duplicate records, rate limiting, and whether an asset keeps the same ID after it is renamed or moved. The sample responses are built from the vendor's API documentation, not captured from a live system, so they show the logic works but cannot prove it against your environment.
 
-**Starlark integrations** use fixture scenarios under `<integration>/tests/`. A small `run.py` replays recorded API responses through a real runZero scanner build and checks the assets it reports. The scenarios cover pagination, authentication failure, empty results, a page failing mid-walk, malformed and duplicate records, rate limiting and asset ID stability.
+Before you rely on an integration, try it on your own data first:
+
+1. Create a test organisation in runZero, or run the first task against a small scope.
+2. Run the task once by hand and read the task log for warnings or errors.
+3. Check a few imported assets against the source system: names, IP and MAC addresses, and any custom attributes.
+4. Run it a second time and confirm it updates the same assets rather than creating duplicates.
+5. Schedule it once the results look right.
+
+To rerun an integration's fixture tests yourself, download the [runZero CLI](https://help.runzero.com/docs/custom-integration-scripts/#cli) from your runZero console and check out the public [runzero-custom-integrations](https://github.com/runZeroInc/runzero-custom-integrations) repository next to this one, because the tests reuse its harness. Then point `RUNZERO_SCANNER` at the CLI:
 
 ```bash
-cd ../platform/product/rumble-scanner && go build -tags recogNocloud,development -o /tmp/rumble-scanner .
+RUNZERO_SCANNER=/path/to/runzero python3 nutanix-prism-central-v4/tests/run.py
 ```
 
-```bash
-RUNZERO_SCANNER=/tmp/rumble-scanner python3 nutanix-prism-central-v4/tests/run.py
-```
-
-`run.py` imports the fixture harness from a sibling checkout of [runzero-custom-integrations](https://github.com/runZeroInc/runzero-custom-integrations), or from the path in `RUNZERO_CUSTOM_INTEGRATIONS`.
-
-**Python tools** use the standard library's `unittest`:
+The Python tools that have tests use the standard library's `unittest`. Download the tool's `tests/` folder alongside the script and run:
 
 ```bash
-python3 -m unittest discover -s migrate-onprem-to-saas/tests
+python3 -m unittest discover -s tests
 ```
 
 ## Repository layout
@@ -170,7 +172,7 @@ Jamie-runZero-Scripts/
 ├── <integration-name>/        # one folder per newer integration or tool
 │   ├── README.md              # set-up, permissions, fields and test status
 │   ├── <integration-name>.star
-│   └── tests/                 # fixtures and run.py, where present
+│   └── tests/                 # automated tests, where present
 ├── *.star / *.starlark        # earlier single-file integrations
 └── *.py                       # single-file command-line tools
 ```

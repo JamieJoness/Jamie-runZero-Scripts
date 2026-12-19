@@ -1,8 +1,8 @@
 # Fixture tests
 
 ```bash
-RUNZERO_SCANNER=/path/to/rumble-scanner python3 sros-vprn-arp/tests/run.py          # every scenario
-RUNZERO_SCANNER=/path/to/rumble-scanner python3 sros-vprn-arp/tests/run.py happy    # one scenario
+RUNZERO_SCANNER=/path/to/runzero python3 sros-vprn-arp/tests/run.py          # every scenario
+RUNZERO_SCANNER=/path/to/runzero python3 sros-vprn-arp/tests/run.py happy    # one scenario
 ```
 
 Run from the root of `Jamie-runZero-Scripts`. The scenario schema, substitution
@@ -11,6 +11,9 @@ tokens, `expect` keys and invariants are those of the
 which `run.py` imports from a sibling checkout (or the one named by
 `RUNZERO_CUSTOM_INTEGRATIONS`). Only the SNMP agent and the runner extension
 that starts it live here, under `snmp_harness/`.
+
+`RUNZERO_SCANNER` is the path to the runZero CLI, which you can
+[download from your runZero console](https://help.runzero.com/docs/custom-integration-scripts/#cli).
 
 ## SNMP scenarios (UDP, SNMPv3 USM)
 

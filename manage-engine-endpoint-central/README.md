@@ -265,5 +265,6 @@ and this script treats it as an unreadable inventory and fails — the message
 says so explicitly. The console's **Validate** button only compiles the script
 and is unaffected. To exercise the script locally, run it against a fixture
 that answers `/api/1.4/inventory/scancomputers` with a real-shaped page, for
-example the fixture harness in the custom integrations library
-(`tests/harness`) with this script path in the scenario's `script` field.
+example the fixture harness in the
+[runzero-custom-integrations](https://github.com/runZeroInc/runzero-custom-integrations)
+library (`tests/harness`) with this script path in the scenario's `script` field.

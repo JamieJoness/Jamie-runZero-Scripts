@@ -24,10 +24,10 @@ as it reconnects, so use a suitable change window.
   and permission to reassign Explorers on US SaaS. The script only reads the
   dedicated console. Consolidated migrations also need access to the dedicated
   account's organisation list.
-- Confirm your US console supports the Explorer reassignment operation. The
-  platform has a `POST /org/explorers/{id}/reassign` route that is not listed
-  in the public OpenAPI specification. If it is unavailable, contact runZero
-  Support rather than trying the ordinary Explorer update or uninstall actions.
+- Confirm with runZero Support that your US console supports the Explorer
+  reassignment operation. It is not part of the public OpenAPI specification.
+  If it is unavailable, contact runZero Support rather than trying the ordinary
+  Explorer update or uninstall actions.
 
 ## 2. Choose the destination branch and prepare your CSV
 
@@ -180,8 +180,8 @@ the log's time zone before looking for an update, download error or restart.
 Do not share raw logs or update URLs; they may contain enrolment tokens.
 
 If the logs are stale or the move remains unresolved, give runZero Support the
-organisation and Explorer IDs and the UTC request time. Ask them to check the US
-hub's update dispatch and the Explorer's reply before resuming the batch.
+organisation and Explorer IDs and the UTC request time. Ask them to check whether the US
+console sent the update and whether the Explorer replied, before resuming the batch.
 
 Keep the same state directory and use one operator and one machine throughout.
 The default is `~/.runzero/explorer-reassignment`. To change it, supply

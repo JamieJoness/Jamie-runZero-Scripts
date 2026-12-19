@@ -291,9 +291,12 @@ yet been run against SR OS hardware; the first live run should confirm the
 the VPRN contexts on the customer's release.
 
 The runner borrows the HTTP fixture server, invariants and expectation checks
-from a sibling `runzero-custom-integrations` checkout (or the one named by
-`RUNZERO_CUSTOM_INTEGRATIONS`); see [tests/README.md](./tests/README.md) for the
-`snmp` scenario block. Run from the root of `Jamie-runZero-Scripts`:
+from a sibling [runzero-custom-integrations](https://github.com/runZeroInc/runzero-custom-integrations)
+checkout (or the one named by `RUNZERO_CUSTOM_INTEGRATIONS`); see
+[tests/README.md](./tests/README.md) for the `snmp` scenario block. Set
+`RUNZERO_SCANNER` to the path of the runZero CLI, which you can
+[download from your runZero console](https://help.runzero.com/docs/custom-integration-scripts/#cli),
+and run from the root of `Jamie-runZero-Scripts`:
 
 ```bash
 RUNZERO_SCANNER=/path/to/runzero python3 sros-vprn-arp/tests/run.py
