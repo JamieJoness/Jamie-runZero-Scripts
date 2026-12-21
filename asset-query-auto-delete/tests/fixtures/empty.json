@@ -1,0 +1,60 @@
+{
+  "name": "empty",
+  "integration": "asset-query-auto-delete",
+  "script": "asset-query-auto-delete/asset-query-auto-delete.star",
+  "description": "No matches is a successful run that deletes nothing.",
+  "kwargs": {
+    "url": "$BASE",
+    "org_api_token": "OTfixture0000000000000000000000000",
+    "search": "alive:f AND (custom_integration:Example-integration AND last_seen:>24hours AND hostnames:EXAMPLE-HOST)"
+  },
+  "routes": [
+    {
+      "name": "export",
+      "match": {
+        "method": "GET",
+        "path": "/api/v1.0/export/org/assets.json"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": {
+            "assets": [],
+            "next_key": ""
+          }
+        }
+      ],
+      "when_exhausted": "error"
+    },
+    {
+      "name": "bulk delete",
+      "match": {
+        "method": "POST",
+        "path": "/api/v1.0/org/assets/bulk/delete"
+      },
+      "responses": [
+        {
+          "status": 204,
+          "text": ""
+        }
+      ],
+      "when_exhausted": "error"
+    }
+  ],
+  "default_response": {
+    "status": 404,
+    "text": "no fixture route"
+  },
+  "expect": {
+    "asset_count": 0,
+    "request_count": 1,
+    "requests_absent": [
+      {
+        "method": "POST"
+      }
+    ],
+    "log_contains": [
+      "no assets match the query, nothing to delete"
+    ]
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "name": "auth-failure",
+  "integration": "asset-query-auto-delete",
+  "script": "asset-query-auto-delete/asset-query-auto-delete.star",
+  "description": "A rejected token ends the task in error before anything is deleted.",
+  "kwargs": {
+    "url": "$BASE",
+    "org_api_token": "OTfixture0000000000000000000000000",
+    "search": "alive:f AND (custom_integration:Example-integration AND last_seen:>24hours AND hostnames:EXAMPLE-HOST)"
+  },
+  "routes": [
+    {
+      "name": "export",
+      "match": {
+        "method": "GET",
+        "path": "/api/v1.0/export/org/assets.json"
+      },
+      "responses": [
+        {
+          "status": 401,
+          "json": {
+            "error": "unauthorized"
+          }
+        }
+      ],
+      "when_exhausted": "repeat_last"
+    },
+    {
+      "name": "bulk delete",
+      "match": {
+        "method": "POST",
+        "path": "/api/v1.0/org/assets/bulk/delete"
+      },
+      "responses": [
+        {
+          "status": 204,
+          "text": ""
+        }
+      ],
+      "when_exhausted": "error"
+    }
+  ],
+  "default_response": {
+    "status": 404,
+    "text": "no fixture route"
+  },
+  "expect": {
+    "asset_count": 0,
+    "error_contains": [
+      "status 401"
+    ],
+    "requests_absent": [
+      {
+        "method": "POST"
+      }
+    ],
+    "log_contains": [
+      "use an organization API token"
+    ]
+  }
+}

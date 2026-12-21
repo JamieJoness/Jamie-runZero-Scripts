@@ -1,0 +1,164 @@
+{
+  "name": "happy-paged",
+  "integration": "asset-query-auto-delete",
+  "script": "asset-query-auto-delete/asset-query-auto-delete.star",
+  "description": "Walks two export pages via next_key/start_key, de-duplicates a repeated row, skips a row with no id, keeps two similar assets distinct, then deletes all four ids in one bulk request that answers 204.",
+  "kwargs": {
+    "url": "$BASE",
+    "org_api_token": "OTfixture0000000000000000000000000",
+    "search": "alive:f AND (custom_integration:Example-integration AND last_seen:>24hours AND hostnames:EXAMPLE-HOST)"
+  },
+  "routes": [
+    {
+      "name": "export page 2",
+      "match": {
+        "method": "GET",
+        "path": "/api/v1.0/export/org/assets.json",
+        "query_contains": "start_key=11111111-aaaa-4bbb-8ccc-000000000002"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": {
+            "assets": [
+              {
+                "id": "11111111-aaaa-4bbb-8ccc-000000000002",
+                "addresses": [
+                  "10.0.0.2"
+                ],
+                "names": [
+                  "example-host-02"
+                ]
+              },
+              {
+                "addresses": [
+                  "10.0.0.9"
+                ],
+                "names": [
+                  "no-id"
+                ]
+              },
+              {
+                "id": "11111111-aaaa-4bbb-8ccc-000000000003",
+                "addresses": [
+                  "10.0.0.3"
+                ],
+                "names": [
+                  "example-host-03"
+                ]
+              },
+              {
+                "id": "11111111-aaaa-4bbb-8ccc-000000000004",
+                "addresses": [
+                  "10.0.0.30"
+                ],
+                "names": [
+                  "example-host-030"
+                ]
+              }
+            ],
+            "next_key": ""
+          }
+        }
+      ],
+      "when_exhausted": "error"
+    },
+    {
+      "name": "export",
+      "match": {
+        "method": "GET",
+        "path": "/api/v1.0/export/org/assets.json"
+      },
+      "responses": [
+        {
+          "status": 200,
+          "json": {
+            "assets": [
+              {
+                "id": "11111111-aaaa-4bbb-8ccc-000000000001",
+                "addresses": [
+                  "10.0.0.1"
+                ],
+                "names": [
+                  "example-host-01"
+                ]
+              },
+              {
+                "id": "11111111-aaaa-4bbb-8ccc-000000000002",
+                "addresses": [
+                  "10.0.0.2"
+                ],
+                "names": [
+                  "example-host-02"
+                ]
+              }
+            ],
+            "next_key": "11111111-aaaa-4bbb-8ccc-000000000002"
+          }
+        }
+      ],
+      "when_exhausted": "error"
+    },
+    {
+      "name": "bulk delete",
+      "match": {
+        "method": "POST",
+        "path": "/api/v1.0/org/assets/bulk/delete"
+      },
+      "responses": [
+        {
+          "status": 204,
+          "text": ""
+        }
+      ],
+      "when_exhausted": "error"
+    }
+  ],
+  "default_response": {
+    "status": 404,
+    "text": "no fixture route"
+  },
+  "expect": {
+    "asset_count": 0,
+    "request_count": 3,
+    "requests_include": [
+      {
+        "method": "GET",
+        "path": "/api/v1.0/export/org/assets.json",
+        "query_contains": "search=alive%3Af",
+        "header_contains": "Bearer OTfixture0000000000000000000000000"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1.0/export/org/assets.json",
+        "query_contains": "fields=id%2Caddresses%2Cnames"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1.0/export/org/assets.json",
+        "query_contains": "start_key=11111111-aaaa-4bbb-8ccc-000000000002"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1.0/org/assets/bulk/delete",
+        "body_contains": "11111111-aaaa-4bbb-8ccc-000000000001"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1.0/org/assets/bulk/delete",
+        "body_contains": "11111111-aaaa-4bbb-8ccc-000000000003"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1.0/org/assets/bulk/delete",
+        "body_contains": "11111111-aaaa-4bbb-8ccc-000000000004"
+      }
+    ],
+    "log_contains": [
+      "4 asset(s) match the query",
+      "skipped 1 export row(s) with no asset id",
+      "deleted 4 of 4 asset(s)",
+      "11111111-aaaa-4bbb-8ccc-000000000004  10.0.0.30 example-host-030"
+    ]
+  }
+}
