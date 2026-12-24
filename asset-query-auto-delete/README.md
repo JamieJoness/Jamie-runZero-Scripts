@@ -59,6 +59,22 @@ RUNZERO_SCANNER=/path/to/runzero-cli python3 tests/run.py
 
 `tests/run.py` uses the fixture harness from the [runzero-custom-integrations](https://github.com/runZeroInc/runzero-custom-integrations) repository; set `RUNZERO_CUSTOM_INTEGRATIONS` if it is not checked out beside this repository.
 
+## Standalone Python version
+
+`asset_query_auto_delete.py` does the same job outside runZero, for example from cron or Windows Task Scheduler. It needs Python 3.8 or later and only the standard library.
+
+1. Edit the settings at the top of the file: `CONSOLE_URL`, `ORG_API_TOKEN`, `SEARCH_QUERY` and `MAX_DELETES` (same meaning as the integration parameters above). `VERIFY_TLS`, `CA_BUNDLE` (for a self-hosted console with a private CA) and `LOG_FILE` are optional.
+2. Because the token is in the file, make it readable only by the account that runs it (for example `chmod 600 asset_query_auto_delete.py`).
+3. Run it once by hand and check the output, then schedule it. For example, daily at 02:00 with cron:
+
+   ```
+   0 2 * * * /usr/bin/python3 /opt/runzero/asset_query_auto_delete.py
+   ```
+
+It behaves like the integration: the export must complete before anything is deleted, `MAX_DELETES` stops a run that matches too much, failed delete batches are reported, and the token is never logged. It exits with status `0` on success and `1` on any failure, so a scheduler can alert on it. A proxy can be set with the standard `HTTPS_PROXY` environment variable. There is no dry run option; test the query on the Assets page instead.
+
+Tests: `python3 tests/test_python_script.py` (23 cases against a local mock server: paging, duplicates, missing ids, 401, 400, non-JSON responses, a page failing mid-walk, a repeated `next_key`, the page limit, rate limiting, dropped connections, the delete limit, failed and retried deletes, and batching).
+
 ## Documentation
 
 - [runZero API](https://www.runzero.com/docs/leveraging-the-api/): asset export (`GET /api/v1.0/export/org/assets.json` with `search`, `fields`, `page_size` and `start_key`) and bulk delete (`POST /api/v1.0/org/assets/bulk/delete` with `{"asset_ids": [...]}`).
